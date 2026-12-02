@@ -1,7 +1,7 @@
 // The scoring side of the audit eval (scripts/eval-audit.ts): reading the answer key, comparing it with the findings of one scan,
 // and printing the report. Pure: no I/O, so it is unit-tested. The script does the database reads and writes the result file.
 import { z } from "zod";
-import { RULES } from "./catalog.ts";
+import { AREAS, RULES } from "./catalog.ts";
 
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 const Detector = z.enum(["rule", "agent"]);
@@ -75,6 +75,7 @@ export type AuditReport = {
   recall: number;
   ruleRecall: { found: number; total: number };
   agentRecall: { found: number; total: number };
+  areaRecall: { area: string; found: number; total: number }[]; // recall per area of the expected rule (security, rls, ..., supabase_config)
   areaMatches: number;
   precision: number | null; // null when the scan has no findings at all
   correct: number; // findings that match expected or alsoAcceptable (and are not on a must-not-flag path)
@@ -152,6 +153,10 @@ export function scoreAudit(key: AnswerKey, rawFindings: readonly EvalFinding[], 
     recall: rows.length === 0 ? 0 : matched / rows.length,
     ruleRecall: found("rule"),
     agentRecall: found("agent"),
+    areaRecall: [...AREAS, "unknown"].flatMap((area) => {
+      const mine = rows.filter((row) => (areaOfRule(row.ruleId) ?? "unknown") === area);
+      return mine.length === 0 ? [] : [{ area, found: mine.filter((row) => row.result === "found").length, total: mine.length }];
+    }),
     areaMatches: rows.filter((row) => row.result === "area").length,
     precision: findings.length === 0 ? null : correct / findings.length,
     correct,
@@ -192,6 +197,8 @@ export function formatReport(report: AuditReport): string {
   lines.push(`recall:            ${report.matched}/${report.total} (${pct(report.matched, report.total)})`);
   lines.push(`  rule-detected:   ${report.ruleRecall.found}/${report.ruleRecall.total} (${pct(report.ruleRecall.found, report.ruleRecall.total)})`);
   lines.push(`  agent-detected:  ${report.agentRecall.found}/${report.agentRecall.total} (${pct(report.agentRecall.found, report.agentRecall.total)})`);
+  lines.push("  by area:");
+  for (const entry of report.areaRecall) lines.push(`  ${`${entry.area}:`.padEnd(17)}${entry.found}/${entry.total} (${pct(entry.found, entry.total)})`);
   lines.push(`area matches:      ${report.areaMatches} (right file and area, different rule id: half right, not counted in recall)`);
   lines.push(`precision:         ${report.precision === null ? "n/a (no findings)" : `${report.correct}/${report.findings} (${pct(report.correct, report.findings)})`}${report.alsoAcceptableFound > 0 ? `  [${report.alsoAcceptableFound} of them "also acceptable"]` : ""}`);
   lines.push(`false alarms:      ${report.falseAlarms.length}`);

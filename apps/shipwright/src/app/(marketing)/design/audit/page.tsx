@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AuditSkeleton } from "@/components/audit/audit-skeleton";
 import { AuditView } from "@/components/audit/audit-view";
 import { AUDIT_FIXTURES, AUDIT_FIXTURE_NAMES, isAuditFixtureName } from "@/lib/audit/fixtures";
-import { demoRun, demoSetStatus } from "./actions";
+import { demoAskExpert, demoRun, demoSetStatus } from "./actions";
 
 // Internal: a preview of the Audit page with fake data, so the design can be checked without a database (and so every state
 // can be scanned for accessibility in CI). The real page is under /o/<workspace>/apps/<app>/audit.
@@ -33,7 +33,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
         </ul>
       </nav>
 
-      {loading ? <AuditSkeleton /> : <AuditView data={AUDIT_FIXTURES[fixture]} errorValue={error} start={demoRun} setStatus={demoSetStatus} />}
+      {loading ? <AuditSkeleton /> : <AuditView data={AUDIT_FIXTURES[fixture]} errorValue={error} start={demoRun} setStatus={demoSetStatus} askExpert={demoAskExpert} />}
     </div>
   );
 }

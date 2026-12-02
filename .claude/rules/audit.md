@@ -2,7 +2,7 @@
 paths: ["apps/shipwright/src/lib/audit/**", "apps/shipwright/scripts/*audit*", "apps/shipwright/evals/**"]
 ---
 
-# audit rules (rules + four AI specialists reading a customer's code)
+# audit rules (rules + five AI specialists reading a customer's code)
 
 Why: a founder only trusts an audit if every finding is real and points at their code. AI is not deterministic, the code it reads is
 **untrusted**, and every scan costs money. See ADR 0015. Hook rule 16 enforces points 3 and 10 (it ignores comments, so a comment that explains "never toolChoice required" is fine; scripts are checked for model ids and forced tool use too).
@@ -20,7 +20,7 @@ Why: a founder only trusts an audit if every finding is real and points at their
 5. **Findings go through Zod.** `report_finding` uses a strict schema per area; the rule ids are a closed list (`ruleIdsFor`). A made-up id is an error the model sees and fixes.
 6. **The fingerprint is `sha256(rule id : path : symbol)`.** Never the line number, so moving code does not make a "new" finding.
 7. **Only rules auto-close findings.** A rule that no longer fires means the problem is gone. An agent that did not repeat a finding proves nothing: it only gets `missed_scans + 1`.
-8. **One active scan per app, and no scan is left `running`.** A partial unique index refuses a second one (SQLSTATE `SWA01`, "An audit is already running"). Every error ends in
+8. **One active scan per app, and no scan is left `running`.** An audit where every AI agent failed is a failed scan, never a score. A partial unique index refuses a second one (SQLSTATE `SWA01`, "An audit is already running"). Every error ends in
    `finish_scan('failed', plain message)`; `succeeded` means the rules ran, even if an agent failed.
 9. **Budgets are enforced in code.** Cost is priced per step, because Haiku's long-prompt price applies to one request, not to the sum of a run.
 10. **One place for model ids, and the model is not forced.** The ids live in `packages/ai/src/models.ts`; app code uses `AUDIT_MODEL` and `CHAT_MODEL` from `src/lib/ai/models.ts`.
@@ -36,10 +36,10 @@ Why: a founder only trusts an audit if every finding is real and points at their
 | Findings per agent | 12 | The agent stops at 12; any extra draft is refused and counted as dropped |
 | Cost per agent | $0.60 | The agent stops after the step that crossed it |
 | Time per agent | 200 s | Counts as a timeout; kept if it already reported findings |
-| Cost per audit | $2.50 | An agent that has not started yet is skipped |
+| Cost per audit | $2.50 | Counted step by step across all agents; past it everything running is aborted and agents that have not started are skipped |
 | Time per audit | 280 s | Everything is aborted (the page limit is 300 s), then results are saved and the scan is closed |
 
-Related knobs: 4 agents run at the same time (`AUDIT_CONCURRENCY`); the Audit page calls a scan that still says "running" after 6 minutes "stopped"; the database fails such a scan
+Related knobs: 5 agents (security, rls, performance, ai_cost, supabase_config), at most 4 run at the same time (`AUDIT_CONCURRENCY`); the Audit page calls a scan that still says "running" after 6 minutes "stopped"; the database fails such a scan
 itself, but only when the next audit starts and only after 30 minutes; the page polls every 3 seconds for at most 10 minutes; at most 300 findings are shown.
 
 ## Before saying "done"

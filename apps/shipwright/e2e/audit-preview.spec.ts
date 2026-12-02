@@ -1,4 +1,5 @@
 // The Audit page preview (/design/audit, fake data): layout and behaviour that an accessibility scan does not cover.
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const STATES = ["finished", "running", "agent-failed", "many", "dismissed", "scan-failed", "stopped", "empty", "no-index"];
@@ -73,4 +74,39 @@ test("a cut-off audit is called stopped and the button waits", async ({ page }) 
   await page.goto("/design/audit?state=stopped");
   await expect(page.getByText("This audit stopped unexpectedly")).toBeVisible();
   await expect(page.getByRole("button", { name: "Run audit" })).toBeDisabled();
+});
+
+test("Ask an expert: the form opens, has no accessibility violations, checks the length, sends, and says when to expect a reply", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/design/audit?state=finished");
+  await page.getByRole("button", { name: /^Ask an expert about/ }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Ask an expert" });
+  await expect(dialog).toBeVisible();
+  // Fades that are still running would make axe measure half-transparent colors (the other a11y spec waits the same way).
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.effect?.getComputedTiming().iterations === Infinity || animation.playState !== "running"));
+
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+
+  // Too short: the form says so and nothing is sent.
+  await dialog.getByRole("button", { name: "Send" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("at least 10 characters");
+
+  await dialog.getByLabel("What do you need help with?").fill("Can you help me fix this one please?");
+  await dialog.getByRole("button", { name: "Send" }).click();
+  await expect(dialog.getByRole("status")).toContainText("Sent. Asim will reply within 24 hours.");
+  await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
+  await expect(dialog).toBeHidden();
+});
+
+test("Ask an expert works on a phone-sized screen without sideways scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/design/audit?state=finished");
+  await page.getByRole("button", { name: /^Ask an expert about/ }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Ask an expert" });
+  await expect(dialog).toBeVisible();
+  const box = await dialog.boundingBox();
+  expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 9999)).toBeLessThanOrEqual(360);
 });

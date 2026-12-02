@@ -25,7 +25,8 @@ export type AuditDeps = {
   runRules(inputs: AuditInputs): Finding[];
   saveFindings(findings: Finding[]): Promise<number>;
   updateAgentRun(agent: Area, patch: AgentRunPatch): Promise<void>;
-  runAgent(config: SpecialistConfig, inputs: SpecialistInputs, signal: AbortSignal): Promise<AgentResult>;
+  // onStepCost: called with the dollars of every model step as it ends, so the audit can stop everything when the total passes its cap.
+  runAgent(config: SpecialistConfig, inputs: SpecialistInputs, signal: AbortSignal, onStepCost: (usd: number) => void): Promise<AgentResult>;
   recordUsage(row: { agent: Area; promptVersion: string; tokens: number; costUsd: number }): Promise<void>;
   recordAudit(action: "audit.finished", metadata: Record<string, number | string>): Promise<void>;
   finishScan(status: "succeeded" | "failed", error?: string): Promise<number>;
@@ -45,10 +46,12 @@ export type AuditOutcome = {
   error?: string; // plain English, only when status is "failed"
 };
 
-const AREA_WORD: Record<Area, string> = { security: "security", rls: "database access", performance: "performance", ai_cost: "AI cost" };
+const AREA_WORD: Record<Area, string> = { security: "security", rls: "database access", performance: "performance", ai_cost: "AI cost", supabase_config: "Supabase settings" };
 const NO_AI = "AI review isn't switched on yet, so only the rule checks ran.";
 const OUT_OF_BUDGET = "The audit reached its cost limit before this check could start.";
 const OUT_OF_TIME = "The audit ran out of time before this check could start.";
+const NO_AGENT_RAN = "The audit ran out of time or budget before any AI check could run. The rule checks ran, but please run the audit again.";
+const NO_AGENT_WORKED = "None of the AI checks could finish. The rule checks ran, but please run the audit again.";
 
 type Phase = "load" | "rules" | "save_rules" | "agents" | "save_agents" | "finish";
 // What the person reads when the whole audit fails (the scan's `error` column). Never a stack trace, never code.
@@ -97,7 +100,12 @@ export async function runAuditCore(input: AuditInput, deps: AuditDeps, options: 
 
     phase = "agents";
     const specialistInputs: SpecialistInputs = { orgId: input.orgId, appId: input.appId, indexId: input.indexId, files: inputs.files, chunksByPath: inputs.chunksByPath, ruleFindings };
-    let spent = 0; // dollars of the agents that have finished so far
+    // Dollars spent by ALL agents so far, counted step by step as they end. Past the cap, everything running is told to stop and nothing new starts.
+    let spent = 0;
+    const onStepCost = (usd: number) => {
+      spent += usd;
+      if (spent > budget) controller.abort();
+    };
 
     async function skip(area: Area, reason: string): Promise<void> {
       skipped.push(area);
@@ -107,16 +115,14 @@ export async function runAuditCore(input: AuditInput, deps: AuditDeps, options: 
     async function runOne(area: Area): Promise<void> {
       const config = deps.specialists[area];
       if (!deps.aiConfigured) return skip(area, NO_AI);
-      // `spent` only counts agents that have FINISHED, and all four start together, so in practice this check bites only when the
-      // pool is smaller than the number of agents. The real cap on spend is each agent's own maxCostUsd (4 x $0.60 = $2.40 < $2.50).
-      if (spent > budget) return skip(area, OUT_OF_BUDGET);
+      if (spent > budget) return skip(area, OUT_OF_BUDGET); // before the time check: the cap is also what aborts the controller
       if (controller.signal.aborted) return skip(area, OUT_OF_TIME);
 
       let result: AgentResult | null = null;
       let failure: string | null = null;
       try {
         await deps.updateAgentRun(area, { status: "running", startedAt: new Date(deps.now()), model: deps.modelId, promptVersion: config.prompt.version });
-        result = await deps.runAgent(config, specialistInputs, controller.signal);
+        result = await deps.runAgent(config, specialistInputs, controller.signal, onStepCost);
       } catch (error) {
         // One agent breaking (a bug, the database) must not stop the others.
         console.warn(`[audit] agent ${area} threw: ${describe(error)} scan=${input.scanId}`);
@@ -126,7 +132,6 @@ export async function runAuditCore(input: AuditInput, deps: AuditDeps, options: 
       if (result) {
         const done = result;
         agents.push(done);
-        spent += done.costUsd;
         // Twice: a row left on "running" would make the page say "Reading your code" for an audit that has finished.
         await note(
           `finish ${area}`,
@@ -172,14 +177,19 @@ export async function runAuditCore(input: AuditInput, deps: AuditDeps, options: 
     await deps.saveFindings(merged.agentFindings);
 
     phase = "finish";
-    const score = await deps.finishScan("succeeded");
+    // With AI switched on, an audit where not one agent finished is not a good scan: a score here would read as "no issues".
+    // (With AI off, rules only is the intended $0 mode and the scan succeeds.) The rule findings are saved either way.
+    const noAgentWorked = deps.aiConfigured && !agents.some((agent) => agent.status === "succeeded");
+    const status = noAgentWorked ? "failed" : "succeeded";
+    const failureText = agents.length === 0 ? NO_AGENT_RAN : NO_AGENT_WORKED;
+    const score = await deps.finishScan(status, noAgentWorked ? failureText : undefined);
     finished = true;
     const costUsd = sum(agents.map((agent) => agent.costUsd));
     const counts = Object.fromEntries(input.areas.map((area) => [`${area}_findings`, merged.findings.filter((finding) => finding.area === area).length]));
-    await note("audit log", () => deps.recordAudit("audit.finished", { score, findings: merged.findings.length, ...counts, agents_run: agents.length, agents_skipped: skipped.length, cost_usd: costUsd }));
+    await note("audit log", () => deps.recordAudit("audit.finished", { status, score, findings: merged.findings.length, ...counts, agents_run: agents.length, agents_skipped: skipped.length, cost_usd: costUsd }));
 
-    const outcome: AuditOutcome = { status: "succeeded", score, findings: merged.findings, costUsd, ms: deps.now() - started, agents, skipped };
-    console.info(`[audit] scan=${input.scanId} status=succeeded score=${score} findings=${merged.findings.length} cost=${costUsd} ms=${outcome.ms}`);
+    const outcome: AuditOutcome = { status, score, findings: merged.findings, costUsd, ms: deps.now() - started, agents, skipped, ...(noAgentWorked ? { error: failureText } : {}) };
+    console.info(`[audit] scan=${input.scanId} status=${status} score=${score} findings=${merged.findings.length} cost=${costUsd} ms=${outcome.ms}`);
     return outcome;
   } catch (error) {
     console.warn(`[audit] scan=${input.scanId} failed in ${phase}: ${describe(error)}`);

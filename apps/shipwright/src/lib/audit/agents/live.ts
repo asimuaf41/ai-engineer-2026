@@ -7,7 +7,7 @@ import { searchCode } from "@/lib/code-index/search";
 import { runSpecialist } from "./run-specialist";
 import type { AgentResult, SpecialistConfig, SpecialistInputs } from "./types";
 
-export function runSpecialistLive(config: SpecialistConfig, inputs: SpecialistInputs, abortSignal?: AbortSignal): Promise<AgentResult> {
+export function runSpecialistLive(config: SpecialistConfig, inputs: SpecialistInputs, abortSignal?: AbortSignal, onStepCost?: (usd: number) => void): Promise<AgentResult> {
   return runSpecialist(config, inputs, {
     model: auditModel(),
     modelId: AUDIT_MODEL.id,
@@ -15,5 +15,6 @@ export function runSpecialistLive(config: SpecialistConfig, inputs: SpecialistIn
     costOf,
     deps: { searchCode, readLines },
     abortSignal,
+    onStepCost,
   });
 }

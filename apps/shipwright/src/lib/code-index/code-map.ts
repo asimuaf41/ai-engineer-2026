@@ -68,6 +68,8 @@ export function languageOf(path: string): string {
       return "jsx";
     case "sql":
       return "sql";
+    case "toml":
+      return "toml";
     case "json":
     case "jsonc":
       return "json";
@@ -254,6 +256,8 @@ export function parseTopLevel(path: string, text: string): Parsed | null {
 const TEST_FILE = /\.(?:test|spec)\.[^/]+$/;
 const E2E_FOLDER = /(?:^|\/)e2e\//;
 const CONFIG_FILE = /\.config\.[^/]+$/;
+// Supabase's project settings (sign-in rules, redirect addresses): the audit's Supabase settings agent reads this file.
+const SUPABASE_CONFIG_FILE = /(?:^|\/)supabase\/config\.toml$/;
 const MIGRATION_FILE = /(?:^|\/)supabase\/migrations\/[^/]+\.sql$/;
 const PAGE_FILE = /(?:^|\/)app\/(?:.*\/)?page\.[^/]+$/;
 const ROUTE_FILE = /(?:^|\/)app\/(?:.*\/)?route\.[^/]+$/;
@@ -299,7 +303,7 @@ function leadingDirectives(text: string): string[] {
 function kindOf(path: string, language: string, directive: string | null): FileKind {
   const name = path.split("/").at(-1) ?? "";
   if (TEST_FILE.test(path) || E2E_FOLDER.test(path)) return "test";
-  if (isEnvFilePath(path) || CONFIG_FILE.test(name) || name === "package.json" || name === "vercel.json") return "config";
+  if (isEnvFilePath(path) || CONFIG_FILE.test(name) || SUPABASE_CONFIG_FILE.test(path) || name === "package.json" || name === "vercel.json") return "config";
   if (MIGRATION_FILE.test(path)) return "migration";
   if (!isCodeLanguage(language)) return "other";
   if (PAGE_FILE.test(path)) return "page";

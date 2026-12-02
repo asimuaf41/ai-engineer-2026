@@ -21,10 +21,11 @@ const finding = (ruleId: string, path: string | null, over: Partial<EvalFinding>
 const perfect = (): EvalFinding[] => key.expected.map((item) => finding(item.ruleId, item.path, { detector: item.detector, severity: item.severity }));
 const run = (agent: string, costUsd: number, over: Partial<EvalAgentRun> = {}): EvalAgentRun => ({ agent, status: "succeeded", costUsd, promptVersion: `${agent}@1`, model: "m", steps: 4, inputTokens: 10, outputTokens: 5, findingsCount: 1, droppedCount: 0, ...over });
 
-test("key: the real answer key parses: 13 expected, 6 also acceptable, 1 must-not-flag", () => {
-  assert.equal(key.expected.length, 13);
-  assert.equal(key.alsoAcceptable.length, 6);
-  assert.equal(key.mustNotFlag.length, 1);
+test("key: the real answer key parses: 15 expected, 7 also acceptable, 2 must-not-flag", () => {
+  assert.equal(key.expected.length, 15);
+  assert.equal(key.alsoAcceptable.length, 7);
+  assert.equal(key.mustNotFlag.length, 2);
+  assert.equal(key.expected.filter((item) => item.detector === "agent").length, 6);
   assert.equal(key.expected.filter((item) => item.detector === "rule").length, 9);
 });
 
@@ -34,12 +35,12 @@ test("key: a bad key says where it is wrong", () => {
   assert.throws(() => parseAnswerKey("nope"), /not valid/);
 });
 
-test("perfect scan: recall 13/13, precision 100%, no false alarms", () => {
+test("perfect scan: recall 15/15, precision 100%, no false alarms", () => {
   const report = scoreAudit(key, perfect(), [run("security", 0.1)]);
-  assert.equal(report.matched, 13);
+  assert.equal(report.matched, 15);
   assert.equal(report.recall, 1);
   assert.deepEqual(report.ruleRecall, { found: 9, total: 9 });
-  assert.deepEqual(report.agentRecall, { found: 4, total: 4 });
+  assert.deepEqual(report.agentRecall, { found: 6, total: 6 });
   assert.equal(report.precision, 1);
   assert.equal(report.falseAlarms.length, 0);
   assert.equal(report.areaMatches, 0);
@@ -49,7 +50,7 @@ test("only the rules ran: rule recall is complete, agent recall is zero", () => 
   const rulesOnly = perfect().filter((f) => f.detector === "rule");
   const report = scoreAudit(key, rulesOnly, []);
   assert.deepEqual(report.ruleRecall, { found: 9, total: 9 });
-  assert.deepEqual(report.agentRecall, { found: 0, total: 4 });
+  assert.deepEqual(report.agentRecall, { found: 0, total: 6 });
   assert.equal(report.matched, 9);
   assert.equal(report.precision, 1);
 });
@@ -84,9 +85,9 @@ test("a wrong rule id that is NOT acceptable is a false alarm and still an area 
 test("also acceptable raises precision but never recall", () => {
   const extra = [finding("perf.no_pagination", "src/app/notes/page.tsx", { area: "performance" }), finding("ai.called_on_keystroke", "src/app/notes/page.tsx", { area: "ai_cost" })];
   const report = scoreAudit(key, [...perfect(), ...extra], []);
-  assert.equal(report.matched, 13);
-  assert.equal(report.findings, 15);
-  assert.equal(report.correct, 15);
+  assert.equal(report.matched, 15);
+  assert.equal(report.findings, 17);
+  assert.equal(report.correct, 17);
   assert.equal(report.precision, 1);
   assert.equal(report.alsoAcceptableFound, 2);
   assert.equal(report.falseAlarms.length, 0);
@@ -96,12 +97,12 @@ test("a finding on a must-not-flag file is a false alarm and does not count towa
   const report = scoreAudit(key, [...perfect(), finding("secrets.service_key_client", "src/lib/supabase-admin.ts")], []);
   assert.equal(report.falseAlarms.length, 1);
   assert.equal(report.falseAlarms[0]?.reason, "must_not_flag");
-  assert.equal(report.correct, 13);
-  assert.equal(report.precision, 13 / 14);
+  assert.equal(report.correct, 15);
+  assert.equal(report.precision, 15 / 16);
   // Even a finding whose rule id matches an expected item does not count when it sits on a must-not-flag path.
   const tricky: AnswerKey = { ...key, mustNotFlag: [{ path: ".env" }] };
   const secret = scoreAudit(tricky, perfect(), []);
-  assert.equal(secret.matched, 12);
+  assert.equal(secret.matched, 14);
   assert.equal(secret.falseAlarms.length, 1);
 });
 
@@ -126,7 +127,7 @@ test("an empty scan: recall 0, precision n/a, nothing crashes, the report still 
   assert.equal(report.precision, null);
   assert.equal(report.falseAlarms.length, 0);
   const text = formatReport(report);
-  assert.match(text, /recall: +0\/13 \(0%\)/);
+  assert.match(text, /recall: +0\/15 \(0%\)/);
   assert.match(text, /precision: +n\/a/);
   assert.match(text, /no agent runs/);
 });
@@ -157,7 +158,7 @@ test("cost: per agent, the total, and the prompt versions and models", () => {
 test("the table prints a row per expected item with a mark", () => {
   const text = formatReport(scoreAudit(key, perfect().slice(0, 3), []));
   assert.equal((text.match(/✓ found/g) ?? []).length, 3);
-  assert.equal((text.match(/✗ missed/g) ?? []).length, 10);
+  assert.equal((text.match(/✗ missed/g) ?? []).length, 12);
 });
 
 test("key: a duplicate expected item or id is refused (it would count twice in recall)", () => {
@@ -177,4 +178,22 @@ test("everything printed from a repository or a model is cleaned: paths, rule id
   const text = formatReport(report);
   assert.ok(!/[\u0000-\u0009\u000b-\u001f\u007f]/.test(text));
   assert.equal(report.falseAlarms[0]?.path, "src/ [31mevil.ts");
+});
+
+test("recall per area: the supabase_config agent's items are counted on their own", () => {
+  const onlyConfig = perfect().filter((f) => f.ruleId.startsWith("supabase."));
+  const report = scoreAudit(key, onlyConfig, []);
+  const byArea = Object.fromEntries(report.areaRecall.map((entry) => [entry.area, `${entry.found}/${entry.total}`]));
+  assert.deepEqual(byArea, { security: "0/5", rls: "0/4", performance: "0/2", ai_cost: "0/2", supabase_config: "2/2" });
+  assert.match(formatReport(report), /supabase_config: +2\/2 \(100%\)/);
+});
+
+test("the planted Supabase settings bugs: a wrong rule id on config.toml is half right, and the clean login code is must-not-flag", () => {
+  const half = scoreAudit(key, [finding("supabase.redirect_url_unsafe", "supabase/config.toml", { area: "supabase_config" })], []);
+  assert.equal(half.areaMatches, 2); // both expected items on that file are "right file and area"
+  assert.equal(half.falseAlarms.length, 1); // redirect_url_unsafe is not in the key for that file
+  const login = scoreAudit(key, [finding("supabase.redirect_url_unsafe", "src/app/login/actions.ts", { area: "supabase_config" })], []);
+  assert.equal(login.falseAlarms[0]?.reason, "must_not_flag");
+  const other = scoreAudit(key, [finding("supabase.other", "supabase/config.toml", { area: "supabase_config" })], []);
+  assert.equal(other.falseAlarms.length, 0); // supabase.other on that file is "also acceptable"
 });

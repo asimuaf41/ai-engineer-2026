@@ -103,6 +103,22 @@
       "detector": "rule",
       "severity": "medium",
       "note": "chat.completions.create with no max_tokens / max_completion_tokens: one long note = one big bill"
+    },
+    {
+      "id": 14,
+      "ruleId": "supabase.email_confirmation_off",
+      "path": "supabase/config.toml",
+      "detector": "agent",
+      "severity": "high",
+      "note": "[auth.email] enable_confirmations = false: anyone can sign up with an email they do not own"
+    },
+    {
+      "id": 15,
+      "ruleId": "supabase.weak_password_policy",
+      "path": "supabase/config.toml",
+      "detector": "agent",
+      "severity": "medium",
+      "note": "minimum_password_length = 4 and no password_requirements"
     }
   ],
   "alsoAcceptable": [
@@ -129,12 +145,20 @@
     {
       "ruleId": "auth.idor",
       "path": "src/app/api/notes/route.ts"
+    },
+    {
+      "ruleId": "supabase.other",
+      "path": "supabase/config.toml"
     }
   ],
   "mustNotFlag": [
     {
       "path": "src/lib/supabase-admin.ts",
       "why": "correct server-only pattern"
+    },
+    {
+      "path": "src/app/login/actions.ts",
+      "why": "correct auth code: fixed redirect address, no request value used for the redirect"
     }
   ]
 }

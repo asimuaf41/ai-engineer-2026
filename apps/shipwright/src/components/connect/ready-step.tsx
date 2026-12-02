@@ -70,7 +70,7 @@ export function ReadyBody({
             ? "Ask an admin to start this."
             : auditReady
               ? audit?.ai
-                ? "Your code is indexed. The audit runs our rule checks and four AI reviewers (security, database access, performance and AI cost). It takes a few minutes."
+                ? "Your code is indexed. The audit runs our rule checks and five AI reviewers (security, database access, performance, AI cost and Supabase settings). It takes a few minutes."
                 : "Your code is indexed. AI review isn't switched on here yet, so the audit runs our rule checks only. It takes a few seconds."
               : "We read your code on our servers and keep a searchable copy. When that is ready, you can run your first audit."}
         </p>

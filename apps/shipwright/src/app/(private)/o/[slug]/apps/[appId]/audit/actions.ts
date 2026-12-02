@@ -2,7 +2,7 @@
 
 // "Run audit". A Server Action is a public endpoint, so everything is checked here again, whatever the page showed:
 // the person must be an OWNER or ADMIN of this workspace, the app must belong to it, and the app needs a READY code index.
-// The click returns at once: the slow part (rules, four AI reviewers, saving) runs after the response, in runAudit().
+// The click returns at once: the slow part (rules, five AI reviewers, saving) runs after the response, in runAudit().
 // The database refuses a second active audit for the same app, so a double click can never start two paid audits.
 import { after } from "next/server";
 import { redirect } from "next/navigation";

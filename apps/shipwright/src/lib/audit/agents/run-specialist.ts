@@ -12,7 +12,7 @@ import type { AgentResult, AgentUsage, RunOptions, SpecialistConfig, SpecialistI
 
 const STEP_TIMEOUT_MS = 90_000;
 const MAX_OUTPUT_TOKENS = 8_000;
-const AREA_WORD = { security: "security", rls: "database access", performance: "performance", ai_cost: "AI cost" } as const;
+const AREA_WORD = { security: "security", rls: "database access", performance: "performance", ai_cost: "AI cost", supabase_config: "Supabase settings" } as const;
 
 // Adds up the usage of every step. inputTokens is the TOTAL (cache reads and writes included), like the SDK reports it.
 export function sumUsage(usages: LanguageModelUsage[]): AgentUsage {
@@ -54,7 +54,7 @@ export async function runSpecialist(config: SpecialistConfig, inputs: Specialist
     knownFingerprints: new Set(inputs.ruleFindings.map((finding) => finding.fingerprint)),
   });
 
-  const seen: { usage: LanguageModelUsage; finishReason: string }[] = [];
+  const seen: { usage: LanguageModelUsage; finishReason: string; toolCalls: number }[] = [];
   let failure: unknown = null;
   try {
     await generateText({
@@ -74,7 +74,9 @@ export async function runSpecialist(config: SpecialistConfig, inputs: Specialist
       providerOptions: options.providerOptions,
       maxOutputTokens: MAX_OUTPUT_TOKENS,
       onStepEnd: (step) => {
-        seen.push({ usage: step.usage, finishReason: step.finishReason });
+        seen.push({ usage: step.usage, finishReason: step.finishReason, toolCalls: step.toolCalls.length });
+        // The audit keeps one running total across all agents (its $ cap), so it hears about every step as it ends.
+        options.onStepCost?.(options.costOf(step.usage));
       },
     });
   } catch (error) {
@@ -90,7 +92,11 @@ export async function runSpecialist(config: SpecialistConfig, inputs: Specialist
   const timedOut = failure !== null && isTimeoutOrAbort(failure);
   // Tools that could not reach the search or the database: a run that found nothing because of that is a failure, not "no issues".
   const toolsDown = state.infraErrors > 0 && state.findings.length === 0;
-  const failed = refused || toolsDown || (failure !== null && !(timedOut && state.findings.length > 0));
+  // An answer that was cut off (length, error, other) or a run that never called a single tool is not "no issues": the agent did not do its job.
+  const lastReason = seen.at(-1)?.finishReason;
+  const cutOff = lastReason === "length" || lastReason === "error" || lastReason === "other";
+  const neverUsedATool = seen.length > 0 && seen.every((step) => step.toolCalls === 0);
+  const failed = refused || toolsDown || cutOff || neverUsedATool || (failure !== null && !(timedOut && state.findings.length > 0));
 
   const result: AgentResult = {
     area,

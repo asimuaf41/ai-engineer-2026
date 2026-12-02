@@ -65,7 +65,7 @@ non-engineer can use.
 | Delete on request | One action removes the org's code, index, findings and tokens |
 | Evidence is redacted | Keys, tokens and personal data are masked before they are saved or shown |
 | What we store from your code | A map of your code (file names, kinds, symbols, env var names) and the code split into chunks, with secrets masked before anything is saved. Only the last 2 versions are kept, and all of it is deleted when you disconnect. We never run your code: we read it as text. The chunks are sent to Voyage, our embeddings provider, to make them searchable |
-| How the audit works | Rule checks run first, then four AI specialists (security, database rules, performance, AI costs) read your code. Every finding must point to real code you can open: it quotes your code, and the quote is checked against your files. The AI only reads: it never changes your code in a scan (a fix is a separate step that needs your approval). Anthropic, our AI provider, processes snippets of your code to review them |
+| How the audit works | Rule checks run first, then five AI specialists (security, database rules, performance, AI costs, Supabase settings) read your code. Every finding must point to real code you can open: it quotes your code, and the quote is checked against your files. The AI only reads: it never changes your code in a scan (a fix is a separate step that needs your approval). Anthropic, our AI provider, processes snippets of your code to review them |
 | Ownership first | Live checks run only after the user proves they own the app |
 
 ## Success metrics
