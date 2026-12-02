@@ -1,0 +1,200 @@
+// The audit itself (Day 16): one READY code index in, one finished scan out. Every outside thing (database, Claude, the clock) is passed
+// in as `deps`, so the plain Node test runner can run the whole sequence with fakes. run-audit.ts wires the real ones.
+//
+// Order of writes (the order matters: whatever is saved early survives a crash):
+//   1. read the code index, run the rules                       (nothing written)
+//   2. save the rule findings                                   <- from here on they are safe in the database
+//   3. agents, four at a time: agent_runs "running" -> "succeeded" / "failed" / "skipped"
+//   4. usage_events (one row per agent that ran): the money is on the bill even if saving the findings fails next
+//   5. merge, then save the agent findings
+//   6. finish_scan -> score, then the audit_log line
+// A scan is never left "running": any error on the way ends in finish_scan("failed", plain message).
+import type { AgentResult, SpecialistConfig, SpecialistInputs } from "./agents/types.ts";
+import type { Area } from "./catalog.ts";
+import type { AgentRunPatch, AuditInputs } from "./db.ts";
+import { AUDIT_ABORT_MS, AUDIT_BUDGET_USD, AUDIT_CONCURRENCY, mergeFindings, runPool } from "./merge.ts";
+import type { Finding } from "./schema.ts";
+
+export type AuditInput = { orgId: string; appId: string; scanId: string; indexId: string; areas: Area[] };
+
+export type AuditDeps = {
+  aiConfigured: boolean;
+  modelId: string;
+  specialists: Record<Area, SpecialistConfig>;
+  loadInputs(): Promise<AuditInputs>;
+  runRules(inputs: AuditInputs): Finding[];
+  saveFindings(findings: Finding[]): Promise<number>;
+  updateAgentRun(agent: Area, patch: AgentRunPatch): Promise<void>;
+  runAgent(config: SpecialistConfig, inputs: SpecialistInputs, signal: AbortSignal): Promise<AgentResult>;
+  recordUsage(row: { agent: Area; promptVersion: string; tokens: number; costUsd: number }): Promise<void>;
+  recordAudit(action: "audit.finished", metadata: Record<string, number | string>): Promise<void>;
+  finishScan(status: "succeeded" | "failed", error?: string): Promise<number>;
+  now(): number;
+};
+
+export type AuditOptions = { abortAfterMs?: number; budgetUsd?: number; concurrency?: number };
+
+export type AuditOutcome = {
+  status: "succeeded" | "failed";
+  score: number;
+  findings: Finding[]; // everything kept after the merge, worst first
+  costUsd: number;
+  ms: number;
+  agents: AgentResult[]; // the agents that ran (a skipped agent has no result; see `skipped`)
+  skipped: Area[];
+  error?: string; // plain English, only when status is "failed"
+};
+
+const AREA_WORD: Record<Area, string> = { security: "security", rls: "database access", performance: "performance", ai_cost: "AI cost" };
+const NO_AI = "AI review isn't switched on yet, so only the rule checks ran.";
+const OUT_OF_BUDGET = "The audit reached its cost limit before this check could start.";
+const OUT_OF_TIME = "The audit ran out of time before this check could start.";
+
+type Phase = "load" | "rules" | "save_rules" | "agents" | "save_agents" | "finish";
+// What the person reads when the whole audit fails (the scan's `error` column). Never a stack trace, never code.
+const FAILURE_TEXT: Record<Phase, string> = {
+  load: "We couldn't read your code index. Please run the audit again.",
+  rules: "The rule checks couldn't finish. Please run the audit again.",
+  save_rules: "We couldn't save the results. Please run the audit again.",
+  agents: "The audit stopped unexpectedly. Please run it again.",
+  save_agents: "We couldn't save the results. Please run the audit again.",
+  finish: "The audit stopped unexpectedly. Please run it again.",
+};
+
+// Only a short, safe description of an error goes to the logs: its name and database code, never its message (that can carry code).
+const describe = (error: unknown) => `${error instanceof Error ? error.name : "unknown"} code=${(error as { code?: unknown } | null)?.code ?? "none"}`;
+const sum = (numbers: number[]) => Math.round(numbers.reduce((total, n) => total + n, 0) * 1_000_000) / 1_000_000;
+
+export async function runAuditCore(input: AuditInput, deps: AuditDeps, options: AuditOptions = {}): Promise<AuditOutcome> {
+  const started = deps.now();
+  const budget = options.budgetUsd ?? AUDIT_BUDGET_USD;
+  const agents: AgentResult[] = [];
+  const skipped: Area[] = [];
+  let phase: Phase = "load";
+  let finished = false;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.abortAfterMs ?? AUDIT_ABORT_MS);
+
+  // A write that must not stop the audit when it fails (the status of one agent): try again once, then log it with a code and go on.
+  async function note(operation: string, work: () => Promise<unknown>, attempts = 1): Promise<void> {
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        await work();
+        return;
+      } catch (error) {
+        console.warn(`[audit] ${operation} failed (try ${attempt} of ${attempts}): ${describe(error)} scan=${input.scanId}`);
+      }
+    }
+  }
+
+  try {
+    const inputs = await deps.loadInputs();
+    phase = "rules";
+    const ruleFindings = deps.runRules(inputs);
+    phase = "save_rules";
+    await deps.saveFindings(ruleFindings);
+
+    phase = "agents";
+    const specialistInputs: SpecialistInputs = { orgId: input.orgId, appId: input.appId, indexId: input.indexId, files: inputs.files, chunksByPath: inputs.chunksByPath, ruleFindings };
+    let spent = 0; // dollars of the agents that have finished so far
+
+    async function skip(area: Area, reason: string): Promise<void> {
+      skipped.push(area);
+      await note(`skip ${area}`, () => deps.updateAgentRun(area, { status: "skipped", error: reason }));
+    }
+
+    async function runOne(area: Area): Promise<void> {
+      const config = deps.specialists[area];
+      if (!deps.aiConfigured) return skip(area, NO_AI);
+      // `spent` only counts agents that have FINISHED, and all four start together, so in practice this check bites only when the
+      // pool is smaller than the number of agents. The real cap on spend is each agent's own maxCostUsd (4 x $0.60 = $2.40 < $2.50).
+      if (spent > budget) return skip(area, OUT_OF_BUDGET);
+      if (controller.signal.aborted) return skip(area, OUT_OF_TIME);
+
+      let result: AgentResult | null = null;
+      let failure: string | null = null;
+      try {
+        await deps.updateAgentRun(area, { status: "running", startedAt: new Date(deps.now()), model: deps.modelId, promptVersion: config.prompt.version });
+        result = await deps.runAgent(config, specialistInputs, controller.signal);
+      } catch (error) {
+        // One agent breaking (a bug, the database) must not stop the others.
+        console.warn(`[audit] agent ${area} threw: ${describe(error)} scan=${input.scanId}`);
+        failure = `The ${AREA_WORD[area]} check stopped before it finished. Try again in a few minutes.`;
+      }
+
+      if (result) {
+        const done = result;
+        agents.push(done);
+        spent += done.costUsd;
+        // Twice: a row left on "running" would make the page say "Reading your code" for an audit that has finished.
+        await note(
+          `finish ${area}`,
+          () =>
+            deps.updateAgentRun(area, {
+              status: done.status,
+              steps: done.steps,
+              inputTokens: done.usage.inputTokens,
+              outputTokens: done.usage.outputTokens,
+              cachedTokens: done.usage.inputTokenDetails.cacheReadTokens,
+              costUsd: done.costUsd,
+              findingsCount: done.findings.length,
+              droppedCount: done.dropped,
+              finishedAt: new Date(deps.now()),
+              ...(done.error ? { error: done.error } : {}),
+            }),
+          2,
+        );
+      } else {
+        await note(`finish ${area}`, () => deps.updateAgentRun(area, { status: "failed", error: failure ?? "", finishedAt: new Date(deps.now()) }), 2);
+      }
+    }
+
+    await runPool(
+      input.areas.map((area) => () => runOne(area)),
+      options.concurrency ?? AUDIT_CONCURRENCY,
+    );
+
+    // Money spent is recorded for every agent that got to call the model, BEFORE the agent findings are saved: if saving fails the
+    // audit is marked failed, but what the model cost is still on the bill. A failure to record is logged and does not fail the audit
+    // (the cost is also on agent_runs).
+    for (const agent of agents) {
+      const tokens = agent.usage.inputTokens + agent.usage.outputTokens;
+      if (tokens === 0 && agent.costUsd === 0) continue;
+      await note(`usage ${agent.area}`, () => deps.recordUsage({ agent: agent.area, promptVersion: agent.promptVersion, tokens, costUsd: agent.costUsd }));
+    }
+
+    phase = "save_agents";
+    const merged = mergeFindings(
+      ruleFindings,
+      agents.flatMap((agent) => agent.findings),
+    );
+    await deps.saveFindings(merged.agentFindings);
+
+    phase = "finish";
+    const score = await deps.finishScan("succeeded");
+    finished = true;
+    const costUsd = sum(agents.map((agent) => agent.costUsd));
+    const counts = Object.fromEntries(input.areas.map((area) => [`${area}_findings`, merged.findings.filter((finding) => finding.area === area).length]));
+    await note("audit log", () => deps.recordAudit("audit.finished", { score, findings: merged.findings.length, ...counts, agents_run: agents.length, agents_skipped: skipped.length, cost_usd: costUsd }));
+
+    const outcome: AuditOutcome = { status: "succeeded", score, findings: merged.findings, costUsd, ms: deps.now() - started, agents, skipped };
+    console.info(`[audit] scan=${input.scanId} status=succeeded score=${score} findings=${merged.findings.length} cost=${costUsd} ms=${outcome.ms}`);
+    return outcome;
+  } catch (error) {
+    console.warn(`[audit] scan=${input.scanId} failed in ${phase}: ${describe(error)}`);
+    const message = FAILURE_TEXT[phase];
+    let score = 0;
+    if (!finished) {
+      try {
+        score = await deps.finishScan("failed", message);
+      } catch (finishError) {
+        // The database is not answering. The scan stays "running" until the 30-minute clean-up in start_scan marks it failed.
+        console.error(`[audit] scan=${input.scanId} could not be closed: ${describe(finishError)}`);
+      }
+    }
+    return { status: "failed", score, findings: [], costUsd: sum(agents.map((agent) => agent.costUsd)), ms: deps.now() - started, agents, skipped, error: message };
+  } finally {
+    clearTimeout(timer);
+  }
+}

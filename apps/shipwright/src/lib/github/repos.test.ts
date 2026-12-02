@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Octokit } from "octokit";
 import { explainGitHubError } from "./errors.ts";
-import { listReposWith, userCanSeeInstallationWith } from "./repos.ts";
+import { findAppInstallationsWith, listReposWith, userCanSeeInstallationWith } from "./repos.ts";
 
 type Page = { body: unknown; status?: number; headers?: Record<string, string> };
 
@@ -116,4 +116,54 @@ test("GitHub errors keep their status, so they can be explained in plain English
     const { octokit } = fakeGitHub([{ body: { message: "nope" }, status, headers }]);
     await assert.rejects(listReposWith(octokit), (error: unknown) => explainGitHubError(error).kind === kind);
   }
+});
+
+// ───────────── findAppInstallationsWith ─────────────
+
+const installation = (id: number, appId: number, login: string | null, suspendedAt: string | null = null) => ({ id, app_id: appId, suspended_at: suspendedAt, account: login === null ? null : { login } });
+
+test("installations: only the ones of OUR app come back, with the account name", async () => {
+  const { octokit } = fakeGitHub([{ body: { total_count: 3, installations: [installation(1, 111, "asim"), installation(2, 999, "someone-else"), installation(3, 111, "acme-labs")] } }]);
+  assert.deepEqual(await findAppInstallationsWith(octokit, 111), [
+    { id: 1, account: "asim" },
+    { id: 3, account: "acme-labs" },
+  ]);
+});
+
+test("installations: nothing installed (or only other apps) gives an empty list", async () => {
+  const empty = fakeGitHub([{ body: { total_count: 0, installations: [] } }]);
+  assert.deepEqual(await findAppInstallationsWith(empty.octokit, 111), []);
+  const others = fakeGitHub([{ body: { total_count: 1, installations: [installation(2, 999, "x")] } }]);
+  assert.deepEqual(await findAppInstallationsWith(others.octokit, 111), []);
+});
+
+test("installations: found on a later page, and an account without a login is kept with null", async () => {
+  const { octokit, urls } = fakeGitHub([
+    { body: { total_count: 2, installations: [installation(2, 999, "x")] }, headers: next("user/installations", 2) },
+    { body: { total_count: 2, installations: [installation(7, 111, null)] } },
+  ]);
+  assert.deepEqual(await findAppInstallationsWith(octokit, 111), [{ id: 7, account: null }]);
+  assert.equal(urls.length, 2);
+});
+
+test("installations: a GitHub that never stops paging is cut off at 20 pages", async () => {
+  const urls: string[] = [];
+  const fetch = async (url: string | URL | Request): Promise<Response> => {
+    const asked = String(url);
+    urls.push(asked);
+    const page = Number(new URL(asked).searchParams.get("page") ?? "1");
+    const response = new Response(JSON.stringify({ total_count: 9999, installations: [installation(page, 999, "x")] }), {
+      headers: { "content-type": "application/json", ...next("user/installations", page + 1) },
+    });
+    Object.defineProperty(response, "url", { value: asked });
+    return response;
+  };
+  const octokit = new Octokit({ request: { fetch }, retry: { enabled: false }, throttle: { enabled: false } });
+  assert.deepEqual(await findAppInstallationsWith(octokit, 111), []);
+  assert.equal(urls.length, 20);
+});
+
+test("installations: a suspended installation does not count as installed", async () => {
+  const { octokit } = fakeGitHub([{ body: { total_count: 2, installations: [installation(1, 111, "asim", "2026-01-01T00:00:00Z"), installation(2, 111, "acme")] } }]);
+  assert.deepEqual(await findAppInstallationsWith(octokit, 111), [{ id: 2, account: "acme" }]);
 });

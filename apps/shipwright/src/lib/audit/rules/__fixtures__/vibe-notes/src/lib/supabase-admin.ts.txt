@@ -1,0 +1,10 @@
+import "server-only";
+import { createClient } from "@supabase/supabase-js";
+
+// Correct pattern (decoy): server-only file, secret key without a public prefix.
+// Shipwright must NOT report this file.
+export function adminClient() {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
+    auth: { persistSession: false },
+  });
+}

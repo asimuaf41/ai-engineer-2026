@@ -9,7 +9,9 @@
     "./audit": "./src/audit.ts",
     "./chat": "./src/chat.ts",
     "./scripted-model": "./src/scripted-model.ts",
-    "./shared": "./src/shared/index.ts"
+    "./shared": "./src/shared/index.ts",
+    "./audit-model": "./src/audit-model.ts",
+    "./audit-options": "./src/audit-options.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit"

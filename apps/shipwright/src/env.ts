@@ -30,6 +30,8 @@ export const env = createEnv({
     EMBEDDING_MAX_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(3),
     // Development only: index just the first N chunks (0 = all). Ignored in production. See code-index/index-plan.ts.
     DEV_INDEX_MAX_CHUNKS: z.coerce.number().int().min(0).default(0),
+    // Which Claude model the audit agents use: haiku (default, cheap, for building and testing), sonnet or opus. Day 22 picks one with evals.
+    SHIPWRIGHT_AUDIT_MODEL: z.enum(["haiku", "sonnet", "opus"]).optional(),
     // Set by Vercel (the production domain without "https://"). lib/site.ts uses it when NEXT_PUBLIC_APP_URL is unset.
     VERCEL_PROJECT_PRODUCTION_URL: z.string().optional(),
   },
@@ -50,12 +52,16 @@ export const env = createEnv({
     EMBEDDING_MAX_TOKENS_PER_MINUTE: process.env.EMBEDDING_MAX_TOKENS_PER_MINUTE,
     EMBEDDING_MAX_REQUESTS_PER_MINUTE: process.env.EMBEDDING_MAX_REQUESTS_PER_MINUTE,
     DEV_INDEX_MAX_CHUNKS: process.env.DEV_INDEX_MAX_CHUNKS,
+    SHIPWRIGHT_AUDIT_MODEL: process.env.SHIPWRIGHT_AUDIT_MODEL,
     VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   },
   emptyStringAsUndefined: true,
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
 });
+
+// True when the audit agents can call Claude (a key is set). The key stays optional so builds pass without it. Server code only.
+export const isAuditAIConfigured = (): boolean => Boolean(env.ANTHROPIC_API_KEY);
 
 // True when a Voyage key is set. Server code only (it reads a server variable).
 export const isEmbeddingConfigured = (): boolean => Boolean(env.VOYAGE_API_KEY);

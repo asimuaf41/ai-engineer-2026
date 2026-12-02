@@ -1,0 +1,203 @@
+import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
+import { Button } from "@repo/ui/components/button";
+import { Reveal } from "@repo/ui/motion/reveal";
+import { Stagger, StaggerItem } from "@repo/ui/motion/stagger";
+import { CircleAlertIcon, ClockIcon } from "lucide-react";
+import Link from "next/link";
+import { AutoRefresh } from "@/components/code-index/auto-refresh";
+import { RelativeTime } from "@/components/code-index/relative-time";
+import { ConnectAlert } from "@/components/connect/connect-alert";
+import { IndexButton } from "@/components/connect/index-button";
+import type { FormAction } from "@/components/connect/types";
+import { connectErrorFor } from "@/lib/connect/errors";
+import { formatUtc, shortSha } from "@/lib/code-index/view-data";
+import type { AuditPageData } from "@/lib/audit/view";
+import { AREA_LABEL, groupBySeverity, runButtonState, severityCounts, splitDismissed, type StatusAction } from "@/lib/audit/view-model";
+import { AgentCards } from "./agent-cards";
+import { FindingCard } from "./finding-card";
+import { ScoreBlock } from "./score-block";
+
+const SEVERITY_TITLE = { critical: "Critical", high: "High", medium: "Medium", low: "Low" } as const;
+
+const WHAT_WE_CHECK = [
+  [AREA_LABEL.security, "Webhooks that don't check who calls them, pages open to strangers, keys left in the code."],
+  [AREA_LABEL.rls, "Whether your database stops one user from reading or changing another user's rows."],
+  [AREA_LABEL.performance, "Queries that get slow as you grow, and missing indexes."],
+  [AREA_LABEL.ai_cost, "AI calls with no limit, so one visitor can run up your bill."],
+] as const;
+
+// The whole Audit page, drawn from plain data (the real page reads it as the signed-in person; the design preview uses fake data).
+// Nothing in here fetches anything. Owners and admins get the Run button; every member can read and dismiss.
+export function AuditView({ data, errorValue, start, setStatus }: { data: AuditPageData; errorValue?: unknown; start: FormAction; setStatus: StatusAction }) {
+  const { scan } = data;
+  const active = scan !== null && (scan.status === "running" || scan.status === "queued") && !scan.stopped;
+  const finished = scan !== null && scan.status === "succeeded";
+  const failed = scan !== null && (scan.status === "failed" || scan.status === "canceled");
+  const button = runButtonState({ canManage: data.canManage, hasReadyIndex: data.hasReadyIndex, scan });
+  const error = connectErrorFor(errorValue);
+  const { active: open, dismissed } = splitDismissed(data.findings);
+  const groups = groupBySeverity(open);
+  const when = scan ? (scan.finishedAt ?? scan.startedAt) : null;
+  const codePage = `/o/${data.slug}/apps/${data.appId}/code`;
+
+  const runForm = (label: string) => (
+    <form action={start}>
+      <input type="hidden" name="slug" value={data.slug} />
+      <input type="hidden" name="appId" value={data.appId} />
+      <IndexButton label={label} pendingLabel="Starting the audit…" />
+    </form>
+  );
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="text-sm text-muted-foreground">Audit</p>
+          <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">{data.repoFullName}</h1>
+          {scan?.commitSha ? (
+            <p className="text-sm text-muted-foreground">
+              Audit of commit <code className="font-mono text-foreground">{shortSha(scan.commitSha)}</code>
+              {when ? (
+                <>
+                  {" · "}
+                  <RelativeTime iso={when} fallback={formatUtc(when)} />
+                </>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+          <div className="flex flex-wrap items-center gap-2">
+            {button === "ready" ? runForm(failed ? "Run again" : scan ? "Run audit again" : "Run audit") : null}
+            {button === "running" ? (
+              <Button type="button" size="lg" className="h-11" disabled aria-describedby="run-note">
+                Running…
+              </Button>
+            ) : null}
+            {button === "no_index" || button === "cooldown" ? (
+              <Button type="button" size="lg" className="h-11" disabled aria-describedby="run-note">
+                Run audit
+              </Button>
+            ) : null}
+            <Button asChild variant="outline" size="lg" className="h-11">
+              <Link href={codePage}>Code index</Link>
+            </Button>
+          </div>
+          {button === "no_index" ? (
+            <p id="run-note" className="text-sm text-muted-foreground">
+              Index your code first. <Link href={codePage} className="underline underline-offset-4">Go to the code index</Link>
+            </p>
+          ) : null}
+          {button === "cooldown" ? (
+            <p id="run-note" className="text-sm text-muted-foreground">
+              The last audit was cut off. You can run it again 30 minutes after it started.
+            </p>
+          ) : null}
+          {button === "running" ? (
+            <p id="run-note" className="text-sm text-muted-foreground">
+              An audit is running. You don’t need to start it again.
+            </p>
+          ) : null}
+        </div>
+      </header>
+
+      {error ? <ConnectAlert error={error} retryHref={null} /> : null}
+
+      {scan === null ? (
+        <section className="flex flex-col items-start gap-4 rounded-2xl border bg-card p-4 sm:p-6" aria-labelledby="first-audit">
+          <div className="flex flex-col gap-1">
+            <h2 id="first-audit" className="text-lg font-semibold">
+              Run your first audit
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {data.hasReadyIndex
+                ? data.canManage
+                  ? "It takes a few minutes. We run our rule checks, then four AI reviewers read your code."
+                  : "Ask an owner or admin to run the first audit."
+                : "An audit reads the searchable copy of your code, and there isn’t a finished one yet."}
+            </p>
+          </div>
+          <dl className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+            {WHAT_WE_CHECK.map(([name, what]) => (
+              <div key={name} className="rounded-xl border bg-background p-3">
+                <dt className="font-medium">{name}</dt>
+                <dd className="text-sm text-muted-foreground">{what}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : (
+        <>
+          {active ? (
+            <div role="status" className="flex items-start gap-2 text-sm text-muted-foreground">
+              <ClockIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <span>We’re checking your code. This page updates by itself.</span>
+              <AutoRefresh />
+            </div>
+          ) : null}
+          {scan.stopped ? (
+            <Alert variant="warning">
+              <CircleAlertIcon aria-hidden />
+              <AlertTitle>This audit stopped unexpectedly</AlertTitle>
+              <AlertDescription>The server was interrupted before it finished. What was saved before that is shown below. You can run the audit again 30 minutes after it started.</AlertDescription>
+            </Alert>
+          ) : null}
+          {failed ? (
+            <Alert variant="destructive">
+              <CircleAlertIcon aria-hidden />
+              <AlertTitle>The audit didn’t finish</AlertTitle>
+              <AlertDescription>
+                <p>{scan.error ?? "Something went wrong. Nothing was lost: please run it again."}</p>
+                {button === "ready" ? <div className="mt-3">{runForm("Run again")}</div> : null}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {finished && scan.score !== null ? <ScoreBlock score={scan.score} counts={severityCounts(open)} /> : null}
+
+          <AgentCards agents={data.agents} stopped={scan.stopped} />
+
+          <section aria-labelledby="findings-title" className="flex flex-col gap-4">
+            <h2 id="findings-title" tabIndex={-1} className="text-lg font-semibold outline-none">
+              Findings ({open.length})
+            </h2>
+            {data.findingsTruncated ? (
+              <p className="text-sm text-muted-foreground">There are more findings than we can show here. These are the first {data.findings.length}, the most serious first.</p>
+            ) : null}
+            {groups.length === 0 ? (
+              <p className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">
+                {active ? "Nothing yet. Findings appear here as they are saved." : finished ? "No open findings. That is a good result." : "No findings were saved."}
+              </p>
+            ) : (
+              groups.map((group) => (
+                <Reveal key={group.severity} className="flex flex-col gap-3">
+                  <h3 className="text-base font-semibold">
+                    {SEVERITY_TITLE[group.severity]} ({group.findings.length})
+                  </h3>
+                  <Stagger className="grid grid-cols-1 gap-3">
+                    {group.findings.map((finding) => (
+                      <StaggerItem key={finding.id}>
+                        <FindingCard finding={finding} slug={data.slug} repoFullName={data.repoFullName} commitSha={scan.commitSha} setStatus={setStatus} />
+                      </StaggerItem>
+                    ))}
+                  </Stagger>
+                </Reveal>
+              ))
+            )}
+            {dismissed.length > 0 ? (
+              <details className="rounded-2xl border bg-card p-4">
+                <summary className="w-fit cursor-pointer rounded-sm font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">Dismissed ({dismissed.length})</summary>
+                <div className="mt-3 grid grid-cols-1 gap-3">
+                  <h3 className="sr-only">Dismissed findings</h3>
+                  {dismissed.map((finding) => (
+                    <FindingCard key={finding.id} finding={finding} slug={data.slug} repoFullName={data.repoFullName} commitSha={scan.commitSha} setStatus={setStatus} />
+                  ))}
+                </div>
+              </details>
+            ) : null}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

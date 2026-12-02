@@ -3,9 +3,9 @@
 import "server-only";
 import { App, Octokit } from "octokit";
 import { getGitHubConfig } from "@/lib/env.server";
-import { listReposWith, userCanSeeInstallationWith, type InstallationRepo } from "@/lib/github/repos";
+import { findAppInstallationsWith, listReposWith, userCanSeeInstallationWith, type FoundInstallation, type InstallationRepo } from "@/lib/github/repos";
 
-export type { InstallationRepo };
+export type { FoundInstallation, InstallationRepo };
 
 let app: App | undefined;
 
@@ -39,6 +39,11 @@ export async function listInstallationRepos(installationId: number): Promise<Ins
 // `userToken` is the short-lived token for the person who just came back from GitHub.
 export async function userCanSeeInstallation(userToken: string, installationId: number): Promise<boolean> {
   return userCanSeeInstallationWith(new Octokit({ auth: userToken }), installationId);
+}
+
+// The installations of OUR app that this person can see (usually 0 or 1). `userToken` as above.
+export async function findOurInstallations(userToken: string): Promise<FoundInstallation[]> {
+  return findAppInstallationsWith(new Octokit({ auth: userToken }), Number(getGitHubConfig()?.GITHUB_APP_ID));
 }
 
 // Swaps the one-time ?code=... for a user token. Use it once, then call revokeUserToken(). Never store or log it.

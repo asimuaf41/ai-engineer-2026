@@ -1,6 +1,6 @@
 "use client";
 
-// The "Code" link of the workspace bar: one app goes straight to its code page; several open a small menu to pick one.
+// The "Code" and "Audit" links of the workspace bar: one app goes straight to its page; several open a small menu to pick one.
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,13 +16,16 @@ export type NavApp = { id: string; repoFullName: string };
 
 const LINK = "flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50";
 
-export function CodeNav({ slug, apps }: { slug: string; apps: NavApp[] }) {
+const LABEL = { code: "Code", audit: "Audit" } as const;
+
+export function CodeNav({ slug, apps, section = "code" }: { slug: string; apps: NavApp[]; section?: "code" | "audit" }) {
+  const label = LABEL[section];
   const [only] = apps;
   if (!only) return null;
   if (apps.length === 1) {
     return (
-      <Link href={`/o/${slug}/apps/${only.id}/code`} className={LINK}>
-        Code
+      <Link href={`/o/${slug}/apps/${only.id}/${section}`} className={LINK}>
+        {label}
         <span className="sr-only"> for {only.repoFullName}</span>
       </Link>
     );
@@ -30,7 +33,7 @@ export function CodeNav({ slug, apps }: { slug: string; apps: NavApp[] }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={LINK}>
-        Code
+        {label}
         <ChevronDownIcon aria-hidden className="size-4 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
@@ -38,7 +41,7 @@ export function CodeNav({ slug, apps }: { slug: string; apps: NavApp[] }) {
         <DropdownMenuSeparator />
         {apps.map((app) => (
           <DropdownMenuItem key={app.id} asChild>
-            <Link href={`/o/${slug}/apps/${app.id}/code`} className="truncate">
+            <Link href={`/o/${slug}/apps/${app.id}/${section}`} className="truncate">
               {app.repoFullName}
             </Link>
           </DropdownMenuItem>

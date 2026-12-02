@@ -369,6 +369,61 @@ if (CODE_INDEX_FILE.test(relative)) {
   }
 }
 
+// Rule 16: Audit agents (Day 16). Agents only READ (writes go through audit/db.ts after verification), forced tool use is ignored by our
+// audit model, model ids live in one file, and prompts explain instead of shouting. Comments are ignored; test files may hold sample customer code.
+const AUDIT_AGENT_FILE = /^apps\/shipwright\/src\/lib\/audit\/(?:agents|prompts)\/.+\.tsx?$/;
+const AUDIT_PROMPT_FILE = /^apps\/shipwright\/src\/lib\/audit\/prompts\/.+\.tsx?$/;
+const SHIPWRIGHT_SRC_FILE = /^apps\/shipwright\/(?:src|scripts)\/.+\.tsx?$/;
+const AUDIT_TEST_FILE = /(?:\.test\.tsx?|\/test-helpers\.tsx?)$/;
+const SHIPWRIGHT_MODEL_HOME = "apps/shipwright/src/lib/ai/models.ts";
+const AGENT_WRITES = [/\.(?:insert|update|delete|upsert|rpc)\s*\(/, /octokit/i, /(?<![.\w$])fetch\s*[(<]/];
+const FORCED_TOOL_USE = /\btoolChoice\s*:\s*(?:["'`]required["'`]|\{\s*type\s*:\s*["'`]tool["'`])/;
+const CLAUDE_MODEL_ID = /claude-(?:opus|sonnet|haiku|fable)-/;
+const SHOUTING = /\b(?:CRITICAL|MUST|NEVER EVER)\b/;
+
+// Removes comments but not text that only LOOKS like one: a "/*" inside a string ("src/*") or a "// ..." line inside a template literal
+// (a prompt) stays, so a real violation next to it can not hide. Template literals are kept whole (a "${...}" inside one is not parsed).
+function stripComments(source) {
+  let out = "";
+  let i = 0;
+  while (i < source.length) {
+    const c = source[i];
+    const next = source[i + 1];
+    if (c === '"' || c === "'" || c === "`") {
+      let j = i + 1;
+      while (j < source.length && source[j] !== c && (c === "`" || source[j] !== "\n")) j += source[j] === "\\" ? 2 : 1;
+      out += source.slice(i, j + 1);
+      i = j + 1;
+    } else if (c === "/" && next === "/") {
+      while (i < source.length && source[i] !== "\n") i++;
+    } else if (c === "/" && next === "*") {
+      const end = source.indexOf("*/", i + 2);
+      out += " ";
+      i = end === -1 ? source.length : end + 2;
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
+
+if (SHIPWRIGHT_SRC_FILE.test(relative)) {
+  const code = stripComments(text);
+  if (AUDIT_AGENT_FILE.test(relative) && !AUDIT_TEST_FILE.test(relative) && AGENT_WRITES.some((pattern) => pattern.test(code))) {
+    problems.push("Audit agents are read-only (Day 16). Writes go through src/lib/audit/db.ts after verification.");
+  }
+  if (FORCED_TOOL_USE.test(code)) {
+    problems.push("Forced tool use is silently ignored by our audit model. Steer with the prompt and check the result.");
+  }
+  if (relative !== SHIPWRIGHT_MODEL_HOME && CLAUDE_MODEL_ID.test(code)) {
+    problems.push("One place for model ids (AUDIT_MODEL, CHAT_MODEL).");
+  }
+  if (AUDIT_PROMPT_FILE.test(relative) && SHOUTING.test(code)) {
+    problems.push("Explain why instead of shouting (Day 16 Part P).");
+  }
+}
+
 if (SHARED_FILE.test(relative)) {
   const sharedDir = path.posix.dirname(relative);
   const staysInside = (spec) =>

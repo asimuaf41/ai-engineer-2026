@@ -25,10 +25,10 @@ catalog:
   next-themes: ^0.4.6
   motion: 14.6.0
   # AI SDK 7 ships patches almost daily: pin exact versions, upgrade on purpose.
-  ai: 7.0.150
-  "@ai-sdk/react": 4.0.154
-  "@ai-sdk/anthropic": 4.0.87
-  "@ai-sdk/provider": 4.0.33
+  ai: 7.0.183
+  "@ai-sdk/react": 4.0.188
+  "@ai-sdk/anthropic": 4.0.110
+  "@ai-sdk/provider": 4.0.39
   streamdown: 2.7.1
   # Dashboard libraries: exact pins.
   recharts: 3.10.1
