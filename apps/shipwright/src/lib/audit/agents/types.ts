@@ -69,4 +69,6 @@ export type RunOptions = {
   costOf: (usage: UsageLike) => number;
   deps: AgentDeps;
   abortSignal?: AbortSignal | undefined;
+  // Called with the dollars of each model step as it ends (the audit adds them up across agents).
+  onStepCost?: ((usd: number) => void) | undefined;
 };

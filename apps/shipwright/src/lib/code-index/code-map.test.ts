@@ -242,3 +242,15 @@ test("detectStack: a version like 'catalog:' is not reported as a version", () =
 test("detectStack: no package.json means nothing is detected", () => {
   assert.deepEqual(detectStack([file("a.ts", "")]), { supabase: false, stripe: false, openai: false, anthropic: false, vercelAi: false });
 });
+
+test("supabase/config.toml: kind config (so the audit can read it), language toml, at any depth", () => {
+  const text = "[auth.email]\nenable_confirmations = false\n";
+  for (const path of ["supabase/config.toml", "apps/web/supabase/config.toml"]) {
+    const info = mapFile(file(path, text));
+    assert.equal(info.kind, "config", path);
+    assert.equal(info.language, "toml", path);
+  }
+  // Other toml files, and a look-alike folder, stay "other".
+  assert.equal(mapFile(file("rust/Cargo.toml", "[package]\n")).kind, "other");
+  assert.equal(mapFile(file("notsupabase/config.toml", "a = 1\n")).kind, "other");
+});

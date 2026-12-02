@@ -7,6 +7,7 @@ import { latestReadyIndex } from "@/lib/code-index/db";
 import { ADMIN_ROLES, requireOrg } from "@/lib/orgs";
 import { createClient } from "@/lib/supabase/server";
 import { startAuditAction } from "./actions";
+import { askExpert } from "./expert-actions";
 import { setFindingStatus } from "./status-actions";
 
 export const metadata: Metadata = { title: "Audit" };
@@ -39,5 +40,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     hasReadyIndex: ready !== null,
   });
 
-  return <AuditView data={data} errorValue={query.error} start={startAuditAction} setStatus={setFindingStatus} />;
+  return <AuditView data={data} errorValue={query.error} start={startAuditAction} setStatus={setFindingStatus} askExpert={askExpert} />;
 }

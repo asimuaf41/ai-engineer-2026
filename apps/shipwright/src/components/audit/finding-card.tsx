@@ -2,7 +2,8 @@ import { Badge } from "@repo/ui/components/badge";
 import { Card, CardAction, CardContent, CardFooter, CardHeader } from "@repo/ui/components/card";
 import { cn } from "@repo/ui/lib/utils";
 import { ExternalLinkIcon } from "lucide-react";
-import { clampQuote, findingLink, needsLiveCheck, originLabel, placeLabel, type AuditFindingRow, type Severity, type StatusAction } from "@/lib/audit/view-model";
+import { clampQuote, findingLink, needsLiveCheck, originLabel, placeLabel, type AuditFindingRow, type ExpertAction, type Severity, type StatusAction } from "@/lib/audit/view-model";
+import { AskExpertButton } from "./ask-expert-button";
 import { FindingStatusButton } from "./finding-status-button";
 
 // Full class names written out so Tailwind can see them. Severity is shown by the strip AND the word in the badge, never by color alone.
@@ -10,7 +11,7 @@ const STRIP: Record<Severity, string> = { critical: "before:bg-critical", high: 
 
 // One finding: what is wrong in plain words, where, the exact code, how to fix it, and Dismiss / Reopen.
 // The quote is saved text from the founder's repository: it is only ever printed as text (React escapes it), never as HTML.
-export function FindingCard({ finding, slug, repoFullName, commitSha, setStatus }: { finding: AuditFindingRow; slug: string; repoFullName: string; commitSha: string | null; setStatus: StatusAction }) {
+export function FindingCard({ finding, slug, repoFullName, commitSha, setStatus, askExpert }: { finding: AuditFindingRow; slug: string; repoFullName: string; commitSha: string | null; setStatus: StatusAction; askExpert: ExpertAction }) {
   const dismissed = finding.status === "dismissed";
   const place = placeLabel(finding);
   const href = findingLink(repoFullName, commitSha, finding);
@@ -55,7 +56,8 @@ export function FindingCard({ finding, slug, repoFullName, commitSha, setStatus 
           </details>
         ) : null}
       </CardContent>
-      <CardFooter className="mt-auto">
+      <CardFooter className="mt-auto flex-wrap gap-2">
+        <AskExpertButton slug={slug} findingId={finding.id} title={finding.title} action={askExpert} />
         <FindingStatusButton slug={slug} findingId={finding.id} title={finding.title} target={dismissed ? "open" : "dismissed"} action={setStatus} />
       </CardFooter>
     </Card>

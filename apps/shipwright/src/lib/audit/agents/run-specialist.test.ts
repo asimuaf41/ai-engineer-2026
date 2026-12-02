@@ -15,12 +15,12 @@ const PATH = "src/app/api/stripe/webhook/route.ts";
 const TURN_USAGE = { input: 10_000, cacheRead: 8_000, output: 500 }; // costs $0.00053 on Haiku: 2,000 x 0.10 + 8,000 x 0.01 + 500 x 0.50 per 1M
 const FAILED_TEXT = "The security check couldn't finish. Try again in a few minutes.";
 
-async function run(turns: Turn[], over: { repo?: ReturnType<typeof repoOf>; limits?: Parameters<typeof securityConfig>[0]; signal?: AbortSignal } = {}) {
+async function run(turns: Turn[], over: { repo?: ReturnType<typeof repoOf>; limits?: Parameters<typeof securityConfig>[0]; signal?: AbortSignal; onStepCost?: (usd: number) => void } = {}) {
   const repo = over.repo ?? webhookRepo();
   const { model, calls } = sequence(turns);
   const info = mock.method(console, "info", () => {});
   try {
-    const result = await runSpecialist(securityConfig(over.limits), inputsFor(repo), runOptions(repo, model, { abortSignal: over.signal }));
+    const result = await runSpecialist(securityConfig(over.limits), inputsFor(repo), runOptions(repo, model, { abortSignal: over.signal, onStepCost: over.onStepCost }));
     return { result, calls, repo, log: info.mock.calls.map((call) => String(call.arguments[0])) };
   } finally {
     info.mock.restore();
@@ -159,13 +159,32 @@ test("agent: stops when it has the maximum number of findings, even if the model
   assert.equal(result.steps, 2);
 });
 
-test("agent: ending without calling finish is a normal end", async () => {
-  const { result } = await run([stopTurn(TURN_USAGE)]);
+test("agent: ending without calling finish (after it used a tool) is a normal end", async () => {
+  const { result } = await run([callsTurn([["list_files", {}]], TURN_USAGE), stopTurn(TURN_USAGE)]);
   assert.equal(result.status, "succeeded");
   assert.equal(result.findings.length, 0);
   assert.equal(result.summary, null);
   assert.equal(result.injectionNoticed, false);
   assert.equal(result.error, undefined);
+});
+
+test("agent: a run that never calls a single tool is a failure, not 'no issues'", async () => {
+  const { result } = await run([stopTurn(TURN_USAGE)]);
+  assert.equal(result.status, "failed");
+  assert.equal(result.findings.length, 0);
+  assert.match(result.error ?? "", /couldn't finish/);
+});
+
+test("agent: an answer cut off by the length limit is a failure", async () => {
+  const { result } = await run([callsTurn([["list_files", {}]], TURN_USAGE), [{ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "partial" }, { type: "text-end", id: "t" }, finish("length", TURN_USAGE)]]);
+  assert.equal(result.status, "failed");
+});
+
+test("agent: every step's dollars are reported as it ends, and they add up to the run's cost", async () => {
+  const seen: number[] = [];
+  const { result } = await run([callsTurn([["list_files", {}]], TURN_USAGE), finishTurn()], { onStepCost: (usd) => seen.push(usd) });
+  assert.equal(seen.length, 2);
+  assert.ok(Math.abs(seen.reduce((a, b) => a + b, 0) - result.costUsd) < 1e-9);
 });
 
 // ───────────── failures ─────────────

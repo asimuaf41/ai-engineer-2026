@@ -41,7 +41,7 @@ function buildDeps(input: AuditInput): AuditDeps {
     runRules,
     saveFindings: (findings) => saveFindings({ orgId, appId, scanId, findings }),
     updateAgentRun: (agent, patch) => updateAgentRun({ orgId, scanId, agent, patch }),
-    runAgent: (config, inputs, signal) => runSpecialistLive(config, inputs, signal),
+    runAgent: (config, inputs, signal, onStepCost) => runSpecialistLive(config, inputs, signal, onStepCost),
     recordUsage: (row) => recordAuditUsage({ orgId, appId, scanId, ...row }),
     recordAudit: (action, metadata) => recordAudit({ orgId, actorId: null, action, metadata: { scan_id: scanId, app_id: appId, ...metadata } }),
     finishScan: (status, error) => finishScan({ orgId, scanId, status, ...(error ? { error } : {}) }),

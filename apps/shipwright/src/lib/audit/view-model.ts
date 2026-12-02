@@ -26,7 +26,7 @@ export type AuditFindingRow = {
   quote: string | null; // the saved code quote (plain text, never HTML)
 };
 
-export const AREA_LABEL: Record<Area, string> = { security: "Security", rls: "Database rules", performance: "Performance", ai_cost: "AI costs" };
+export const AREA_LABEL: Record<Area, string> = { security: "Security", rls: "Database rules", performance: "Performance", ai_cost: "AI costs", supabase_config: "Supabase settings" };
 
 // ── findings ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -136,3 +136,19 @@ export type StatusResult = { ok: true } | { ok: false; message: string };
 export type StatusAction = (slug: string, findingId: string, target: StatusTarget) => Promise<StatusResult>;
 export const statusesBefore = (target: StatusTarget): FindingStatus[] => (target === "dismissed" ? ["open", "proven", "fixing"] : ["dismissed"]);
 export const canChangeStatus = (current: string, target: StatusTarget): boolean => (statusesBefore(target) as string[]).includes(current);
+
+// ── "Ask an expert" ───────────────────────────────────────────────────────────────────────────────────────
+
+export const EXPERT_MESSAGE_MIN = 10; // the same limits as the expert_requests table check
+export const EXPERT_MESSAGE_MAX = 2000;
+
+export type ExpertResult = { ok: true } | { ok: false; message: string };
+export type ExpertAction = (slug: string, findingId: string, message: string) => Promise<ExpertResult>;
+
+// What the person typed, trimmed and checked. The server checks again; this lets the form say what is wrong before sending.
+export function validateExpertMessage(text: string): { ok: true; message: string } | { ok: false; error: string } {
+  const message = stripInvisible(text).trim();
+  if (message.length < EXPERT_MESSAGE_MIN) return { ok: false, error: `Please write at least ${EXPERT_MESSAGE_MIN} characters, so the expert knows what you need.` };
+  if (message.length > EXPERT_MESSAGE_MAX) return { ok: false, error: `Please keep it under ${EXPERT_MESSAGE_MAX} characters (you wrote ${message.length}).` };
+  return { ok: true, message };
+}

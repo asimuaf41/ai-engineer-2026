@@ -12,7 +12,7 @@ import type { FormAction } from "@/components/connect/types";
 import { connectErrorFor } from "@/lib/connect/errors";
 import { formatUtc, shortSha } from "@/lib/code-index/view-data";
 import type { AuditPageData } from "@/lib/audit/view";
-import { AREA_LABEL, groupBySeverity, runButtonState, severityCounts, splitDismissed, type StatusAction } from "@/lib/audit/view-model";
+import { AREA_LABEL, groupBySeverity, runButtonState, severityCounts, splitDismissed, type ExpertAction, type StatusAction } from "@/lib/audit/view-model";
 import { AgentCards } from "./agent-cards";
 import { FindingCard } from "./finding-card";
 import { ScoreBlock } from "./score-block";
@@ -24,11 +24,12 @@ const WHAT_WE_CHECK = [
   [AREA_LABEL.rls, "Whether your database stops one user from reading or changing another user's rows."],
   [AREA_LABEL.performance, "Queries that get slow as you grow, and missing indexes."],
   [AREA_LABEL.ai_cost, "AI calls with no limit, so one visitor can run up your bill."],
+  [AREA_LABEL.supabase_config, "Sign-in settings: email confirmation, password rules and where people are sent after signing in."],
 ] as const;
 
 // The whole Audit page, drawn from plain data (the real page reads it as the signed-in person; the design preview uses fake data).
 // Nothing in here fetches anything. Owners and admins get the Run button; every member can read and dismiss.
-export function AuditView({ data, errorValue, start, setStatus }: { data: AuditPageData; errorValue?: unknown; start: FormAction; setStatus: StatusAction }) {
+export function AuditView({ data, errorValue, start, setStatus, askExpert }: { data: AuditPageData; errorValue?: unknown; start: FormAction; setStatus: StatusAction; askExpert: ExpertAction }) {
   const { scan } = data;
   const active = scan !== null && (scan.status === "running" || scan.status === "queued") && !scan.stopped;
   const finished = scan !== null && scan.status === "succeeded";
@@ -112,7 +113,7 @@ export function AuditView({ data, errorValue, start, setStatus }: { data: AuditP
             <p className="text-sm text-muted-foreground">
               {data.hasReadyIndex
                 ? data.canManage
-                  ? "It takes a few minutes. We run our rule checks, then four AI reviewers read your code."
+                  ? "It takes a few minutes. We run our rule checks, then five AI reviewers read your code."
                   : "Ask an owner or admin to run the first audit."
                 : "An audit reads the searchable copy of your code, and there isn’t a finished one yet."}
             </p>
@@ -154,6 +155,13 @@ export function AuditView({ data, errorValue, start, setStatus }: { data: AuditP
           ) : null}
 
           {finished && scan.score !== null ? <ScoreBlock score={scan.score} counts={severityCounts(open)} /> : null}
+          {finished && data.agents.some((agent) => agent.status === "failed" || agent.status === "skipped") ? (
+            <Alert variant="warning">
+              <CircleAlertIcon aria-hidden />
+              <AlertTitle>Some checks didn’t run</AlertTitle>
+              <AlertDescription>This score only covers the checks that finished. The list below shows which ones didn’t, so “no findings” in an area that didn’t run does not mean it is fine.</AlertDescription>
+            </Alert>
+          ) : null}
 
           <AgentCards agents={data.agents} stopped={scan.stopped} />
 
@@ -177,7 +185,7 @@ export function AuditView({ data, errorValue, start, setStatus }: { data: AuditP
                   <Stagger className="grid grid-cols-1 gap-3">
                     {group.findings.map((finding) => (
                       <StaggerItem key={finding.id}>
-                        <FindingCard finding={finding} slug={data.slug} repoFullName={data.repoFullName} commitSha={scan.commitSha} setStatus={setStatus} />
+                        <FindingCard finding={finding} slug={data.slug} repoFullName={data.repoFullName} commitSha={scan.commitSha} setStatus={setStatus} askExpert={askExpert} />
                       </StaggerItem>
                     ))}
                   </Stagger>
@@ -190,7 +198,7 @@ export function AuditView({ data, errorValue, start, setStatus }: { data: AuditP
                 <div className="mt-3 grid grid-cols-1 gap-3">
                   <h3 className="sr-only">Dismissed findings</h3>
                   {dismissed.map((finding) => (
-                    <FindingCard key={finding.id} finding={finding} slug={data.slug} repoFullName={data.repoFullName} commitSha={scan.commitSha} setStatus={setStatus} />
+                    <FindingCard key={finding.id} finding={finding} slug={data.slug} repoFullName={data.repoFullName} commitSha={scan.commitSha} setStatus={setStatus} askExpert={askExpert} />
                   ))}
                 </div>
               </details>

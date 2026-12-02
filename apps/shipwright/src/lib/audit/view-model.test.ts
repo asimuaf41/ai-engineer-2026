@@ -15,6 +15,7 @@ import {
   severityCounts,
   splitDismissed,
   statusesBefore,
+  validateExpertMessage,
   type AuditFindingRow,
 } from "./view-model.ts";
 
@@ -174,4 +175,15 @@ test("run button: an audit that is going wins over 'no index'; queued and cut of
   assert.equal(runButtonState({ canManage: true, hasReadyIndex: false, scan: { status: "succeeded", stopped: false, canRunAgain: true } }), "no_index");
   assert.equal(runButtonState({ canManage: true, hasReadyIndex: true, scan: { status: "queued", stopped: true, canRunAgain: false } }), "cooldown");
   assert.equal(runButtonState({ canManage: true, hasReadyIndex: true, scan: { status: "queued", stopped: true, canRunAgain: true } }), "ready");
+});
+
+test("expert message: trimmed, 10 to 2000 characters, invisible characters removed", () => {
+  assert.deepEqual(validateExpertMessage("  Can you help me with this?  "), { ok: true, message: "Can you help me with this?" });
+  assert.equal(validateExpertMessage("too short").ok, false);
+  assert.equal(validateExpertMessage("          ").ok, false);
+  assert.equal(validateExpertMessage("x".repeat(2000)).ok, true);
+  const long = validateExpertMessage("x".repeat(2001));
+  assert.equal(long.ok, false);
+  assert.match(!long.ok ? long.error : "", /under 2000 characters \(you wrote 2001\)/);
+  assert.deepEqual(validateExpertMessage("Help\u202e me please"), { ok: true, message: "Help me please" });
 });

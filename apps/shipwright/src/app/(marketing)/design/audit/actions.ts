@@ -3,12 +3,16 @@
 // Harmless demo actions for the design preview. They never touch a database or an AI provider: "Run audit" moves you to the
 // "running" fake state, and Dismiss / Reopen only answer "ok" (the fake page does not change).
 import { redirect } from "next/navigation";
-import type { StatusResult } from "@/lib/audit/view-model";
+import type { ExpertResult, StatusResult } from "@/lib/audit/view-model";
 
 export async function demoRun(): Promise<void> {
   redirect("/design/audit?state=running");
 }
 
 export async function demoSetStatus(): Promise<StatusResult> {
+  return { ok: true };
+}
+
+export async function demoAskExpert(): Promise<ExpertResult> {
   return { ok: true };
 }

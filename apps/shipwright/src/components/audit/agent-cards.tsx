@@ -11,6 +11,7 @@ const BLURB: Record<Area, string> = {
   rls: "Who can read or change each table",
   performance: "Slow queries and missing indexes",
   ai_cost: "Runaway AI bills",
+  supabase_config: "Email confirmation, passwords, redirect addresses",
 };
 
 function Mark({ status }: { status: AgentStatus }) {
@@ -45,7 +46,7 @@ function statusText(agent: AuditAgentRow, stopped: boolean): string {
   }
 }
 
-// The four checks, each with its own state. The only client part is the polite announcement: when a check finishes between two
+// The checks (one card per agent), each with its own state. The only client part is the polite announcement: when a check finishes between two
 // refreshes of the page, a screen reader hears "Security check finished: 3 findings".
 export function AgentCards({ agents, stopped = false }: { agents: AuditAgentRow[]; stopped?: boolean }) {
   const cards = AREAS.map((area) => agents.find((agent) => agent.agent === area) ?? { agent: area, status: "queued" as const, findingsCount: 0, error: null });
@@ -64,7 +65,7 @@ export function AgentCards({ agents, stopped = false }: { agents: AuditAgentRow[
   return (
     <section aria-labelledby="agents-title" className="flex flex-col gap-3">
       <h2 id="agents-title" className="text-lg font-semibold">
-        The four checks
+        The checks
       </h2>
       <p aria-live="polite" className="sr-only">
         {message}

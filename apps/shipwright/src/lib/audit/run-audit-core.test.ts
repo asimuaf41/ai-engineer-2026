@@ -55,12 +55,14 @@ function fakes(over: Partial<AuditDeps> = {}) {
       log.push(`run:${agent}:${patch.status ?? "-"}`);
       patches.push({ agent, patch });
     },
-    runAgent: async (config) => {
+    runAgent: async (config, _inputs, _signal, onStepCost) => {
       live += 1;
       peak = Math.max(peak, live);
       await new Promise((resolve) => setTimeout(resolve, 2));
       live -= 1;
-      return result(config.area);
+      const done = result(config.area);
+      onStepCost(done.costUsd);
+      return done;
     },
     recordUsage: async (row) => {
       log.push(`usage:${row.agent}`);
@@ -102,10 +104,10 @@ test("order: load, rules, save rule findings, agents, save agent findings, usage
   assert.equal(countOf(log, "finish:"), 1);
 });
 
-test("agents: all four run, each goes running then succeeded, and the numbers are saved", async () => {
+test("agents: all five run, each goes running then succeeded, and the numbers are saved", async () => {
   const f = fakes();
   const outcome = await runAuditCore(input, f.deps);
-  assert.equal(outcome.agents.length, 4);
+  assert.equal(outcome.agents.length, AREAS.length);
   for (const area of AREAS) {
     const mine = f.patches.filter((p) => p.agent === area);
     assert.deepEqual(mine.map((p) => p.patch.status), ["running", "succeeded"]);
@@ -120,7 +122,7 @@ test("agents: all four run, each goes running then succeeded, and the numbers ar
     assert.ok(end?.finishedAt instanceof Date);
   }
   assert.equal(f.peak(), 4); // in parallel
-  assert.equal(outcome.costUsd, 0.4);
+  assert.equal(outcome.costUsd, 0.5);
   assert.equal(outcome.score, 82);
 });
 
@@ -133,7 +135,7 @@ test("agents: no more than the concurrency option run at once", async () => {
 test("usage: one row per agent that ran, with tokens = input + output", async () => {
   const f = fakes();
   await runAuditCore(input, f.deps);
-  assert.equal(f.usage.length, 4);
+  assert.equal(f.usage.length, AREAS.length);
   assert.ok(f.usage.every((row) => row.tokens === 1200 && row.costUsd === 0.1));
 });
 
@@ -147,7 +149,7 @@ test("usage: a failure to write usage is logged and does not fail the audit", as
 test("audit log: counts, score and cost, and nothing that looks like code", async () => {
   const f = fakes();
   await runAuditCore(input, f.deps);
-  assert.deepEqual(f.audits, [{ score: 82, findings: 1, security_findings: 0, rls_findings: 1, performance_findings: 0, ai_cost_findings: 0, agents_run: 4, agents_skipped: 0, cost_usd: 0.4 }]);
+  assert.deepEqual(f.audits, [{ status: "succeeded", score: 82, findings: 1, security_findings: 0, rls_findings: 1, performance_findings: 0, ai_cost_findings: 0, supabase_config_findings: 0, agents_run: 5, agents_skipped: 0, cost_usd: 0.5 }]);
 });
 
 test("no AI key: rules only, all agents skipped, the scan still succeeds, no usage rows", async () => {
@@ -163,7 +165,7 @@ test("no AI key: rules only, all agents skipped, the scan still succeeds, no usa
   assert.equal(outcome.status, "succeeded");
   assert.equal(agentCalls, 0);
   assert.deepEqual(outcome.skipped.sort(), [...AREAS].sort());
-  assert.equal(f.patches.filter((p) => p.patch.status === "skipped").length, 4);
+  assert.equal(f.patches.filter((p) => p.patch.status === "skipped").length, AREAS.length);
   assert.match(f.patches[0]?.patch.error ?? "", /isn't switched on/);
   assert.equal(f.usage.length, 0);
   assert.equal(outcome.findings.length, 1); // the rule finding
@@ -190,7 +192,7 @@ test("one agent THROWS: it is marked failed in plain English, the others and the
   });
   const outcome = await runAuditCore(input, f.deps);
   assert.equal(outcome.status, "succeeded");
-  assert.equal(outcome.agents.length, 3);
+  assert.equal(outcome.agents.length, AREAS.length - 1);
   const row = f.patches.filter((p) => p.agent === "performance").at(-1)?.patch;
   assert.equal(row?.status, "failed");
   assert.match(row?.error ?? "", /performance check stopped before it finished/);
@@ -198,25 +200,35 @@ test("one agent THROWS: it is marked failed in plain English, the others and the
 });
 
 test("budget: an agent that starts after the audit passed $2.50 is skipped", async () => {
-  const f = fakes({ runAgent: async (config) => result(config.area, { costUsd: 3 }) });
+  const f = fakes({
+    runAgent: async (config, _inputs, _signal, onStepCost) => {
+      onStepCost(3);
+      return result(config.area, { costUsd: 3 });
+    },
+  });
   const outcome = await runAuditCore(input, f.deps, { concurrency: 1 });
   assert.equal(outcome.agents.length, 1); // the first one ran, cost $3, the other three were skipped
-  assert.equal(outcome.skipped.length, 3);
+  assert.equal(outcome.skipped.length, AREAS.length - 1);
   const skippedRow = f.patches.find((p) => p.patch.status === "skipped")?.patch;
   assert.match(skippedRow?.error ?? "", /cost limit/);
   assert.equal(outcome.status, "succeeded");
 });
 
 test("budget: exactly $2.50 is not over the limit", async () => {
-  const f = fakes({ runAgent: async (config) => result(config.area, { costUsd: 2.5 }) });
+  const f = fakes({
+    runAgent: async (config, _inputs, _signal, onStepCost) => {
+      onStepCost(2.5);
+      return result(config.area, { costUsd: 2.5 });
+    },
+  });
   const outcome = await runAuditCore(input, f.deps, { concurrency: 1, budgetUsd: 2.5 });
   // After the first agent the audit has cost exactly $2.50: that is not MORE than the limit, so the second one still runs.
   // After the second ($5.00) the other two are skipped.
   assert.equal(outcome.agents.length, 2);
-  assert.equal(outcome.skipped.length, 2);
+  assert.equal(outcome.skipped.length, AREAS.length - 2);
 });
 
-test("time: after the abort time every agent gets the signal, the scan is still finished, and nothing hangs", async () => {
+test("time: after the abort time every agent gets the signal, the scan is still closed (as failed, since no agent finished), and nothing hangs", async () => {
   const seen: boolean[] = [];
   const f = fakes({
     runAgent: (config, _inputs, signal) =>
@@ -229,15 +241,15 @@ test("time: after the abort time every agent gets the signal, the scan is still 
   });
   const outcome = await runAuditCore(input, f.deps, { abortAfterMs: 20 });
   assert.deepEqual(seen, [true, true, true, true]);
-  assert.equal(outcome.status, "succeeded");
-  assert.deepEqual(f.finishes.map((x) => x.status), ["succeeded"]);
+  assert.equal(outcome.status, "failed");
+  assert.deepEqual(f.finishes.map((x) => x.status), ["failed"]);
 });
 
 test("time: an agent that has not started when time is up is skipped, not started", async () => {
   const f = fakes({ runAgent: (config, _inputs, signal) => new Promise((resolve) => signal.addEventListener("abort", () => resolve(result(config.area, { status: "failed", error: "x" })))) });
   const outcome = await runAuditCore(input, f.deps, { abortAfterMs: 15, concurrency: 1 });
   assert.equal(outcome.agents.length, 1);
-  assert.equal(outcome.skipped.length, 3);
+  assert.equal(outcome.skipped.length, AREAS.length - 1);
   assert.match(f.patches.find((p) => p.patch.status === "skipped")?.patch.error ?? "", /ran out of time/);
 });
 
@@ -324,7 +336,7 @@ test("usage: the cost is on the bill even when saving the agent findings fails",
   });
   const outcome = await runAuditCore(input, f.deps);
   assert.equal(outcome.status, "failed");
-  assert.equal(f.usage.length, 4);
+  assert.equal(f.usage.length, AREAS.length);
 });
 
 test("agent row: if the last write fails once it is tried again, so the page does not show 'running' for ever", async () => {
@@ -340,4 +352,54 @@ test("agent row: if the last write fails once it is tried again, so the page doe
   });
   await runAuditCore(input, f.deps);
   for (const area of AREAS) assert.equal(f.patches.filter((p) => p.agent === area && p.patch.status === "succeeded").length, 1, area);
+});
+
+test("budget: agents running together are all told to stop when their combined cost passes the cap", async () => {
+  let sawAbort = 0;
+  const f = fakes({
+    runAgent: (config, _inputs, signal, onStepCost) =>
+      new Promise((resolve) => {
+        const stop = () => {
+          sawAbort += 1;
+          resolve(result(config.area, { status: "succeeded" }));
+        };
+        // An agent that starts after the cap was hit gets a signal that is already aborted (like a real call would).
+        if (signal.aborted) return stop();
+        signal.addEventListener("abort", stop);
+        onStepCost(1); // four agents, $1 each: the third step pushes the total past $2.50
+      }),
+  });
+  const outcome = await runAuditCore(input, f.deps);
+  assert.equal(sawAbort, 4);
+  assert.equal(outcome.status, "succeeded");
+});
+
+test("all AI agents failed: the scan is finished as failed with a plain message (no score that reads as 'no issues'); the rule findings stay saved", async () => {
+  const f = fakes({ runAgent: async (config) => result(config.area, { status: "failed", error: "The check couldn't finish. Try again in a few minutes." }) });
+  const outcome = await runAuditCore(input, f.deps);
+  assert.equal(outcome.status, "failed");
+  assert.match(outcome.error ?? "", /None of the AI checks could finish/);
+  assert.deepEqual(f.finishes.map((x) => x.status), ["failed"]);
+  assert.equal(f.saved[0]?.length, 1); // the rule finding was saved before the agents ran
+  assert.equal(outcome.findings.length, 1);
+});
+
+test("one agent finished and three failed: still a succeeded scan (the page shows which ones failed)", async () => {
+  const f = fakes({ runAgent: async (config) => (config.area === "security" ? result("security") : result(config.area, { status: "failed", error: "x" })) });
+  const outcome = await runAuditCore(input, f.deps);
+  assert.equal(outcome.status, "succeeded");
+});
+
+test("AI on but no agent could even start (out of time): failed, with a message that says so", async () => {
+  const f = fakes({
+    loadInputs: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 15)); // the 5 ms timer fires while the code index is still being read
+      return { files: [], chunksByPath: new Map(), filesTruncated: false, chunksTruncated: false };
+    },
+  });
+  const outcome = await runAuditCore(input, f.deps, { abortAfterMs: 5 });
+  assert.equal(outcome.status, "failed");
+  assert.equal(outcome.agents.length, 0);
+  assert.match(outcome.error ?? "", /ran out of time or budget/);
+  assert.deepEqual(f.finishes.map((x) => x.status), ["failed"]);
 });

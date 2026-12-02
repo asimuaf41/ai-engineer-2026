@@ -1,10 +1,10 @@
 // The rule catalog: every kind of finding an audit can report, in one place. Pure (no I/O).
 // `detector` says who finds it: "rule" = plain code, "agent" = the AI model, "both". The agents only ever report rule ids that
 // are listed here for their area (see schema.ts), so a made-up rule id can never be saved.
-// A severity the brief did not give (the four "*.other" rules) is "medium": my choice, change it here if it should differ.
+// A severity the brief did not give (the "*.other" rules) is "medium": my choice, change it here if it should differ.
 import type { Severity } from "@repo/ai/shared";
 
-export const AREAS = ["security", "rls", "performance", "ai_cost"] as const;
+export const AREAS = ["security", "rls", "performance", "ai_cost", "supabase_config"] as const;
 export type Area = (typeof AREAS)[number];
 
 export type Detector = "rule" | "agent" | "both";
@@ -173,6 +173,36 @@ export const RULES = {
     title: "Another AI cost problem",
     why: "A way the AI bill could grow more than expected that is not one of the named rules.",
   },
+
+  // --- supabase_config (the project's sign-in settings in supabase/config.toml, and the auth code that uses them) ---
+  "supabase.email_confirmation_off": {
+    area: "supabase_config",
+    defaultSeverity: "high",
+    detector: "agent",
+    title: "People can sign up with an email they don't own",
+    why: "With email confirmation off, anyone can create an account with someone else's address, and no one checks that it is theirs.",
+  },
+  "supabase.weak_password_policy": {
+    area: "supabase_config",
+    defaultSeverity: "medium",
+    detector: "agent",
+    title: "Passwords can be very short or simple",
+    why: "A very short minimum length, or no rules about the kinds of characters, makes accounts easy to guess.",
+  },
+  "supabase.redirect_url_unsafe": {
+    area: "supabase_config",
+    defaultSeverity: "high",
+    detector: "agent",
+    title: "Sign-in can send people to any website",
+    why: "A wildcard redirect address, or a redirect taken from the request, lets an attacker send a signed-in person (and their login link) to a site they control.",
+  },
+  "supabase.other": {
+    area: "supabase_config",
+    defaultSeverity: "medium",
+    detector: "agent",
+    title: "Another sign-in setting problem",
+    why: "A weak sign-in setting that is not one of the named rules. The summary explains what it is.",
+  },
 } as const satisfies Record<string, Rule>;
 
 export type RuleId = keyof typeof RULES;
@@ -183,6 +213,7 @@ export const RULE_IDS = {
   rls: ["rls.disabled", "rls.policy_always_true", "rls.user_metadata_in_policy", "rls.definer_no_search_path", "rls.privilege_escalation", "rls.other"],
   performance: ["perf.missing_fk_index", "perf.n_plus_one", "perf.no_pagination", "perf.other"],
   ai_cost: ["ai.no_max_tokens", "ai.no_rate_limit", "ai.called_on_keystroke", "ai.expensive_model", "ai.other"],
+  supabase_config: ["supabase.email_confirmation_off", "supabase.weak_password_policy", "supabase.redirect_url_unsafe", "supabase.other"],
 } as const satisfies Record<Area, readonly RuleId[]>;
 
 export type RuleIdOf<A extends Area> = (typeof RULE_IDS)[A][number];

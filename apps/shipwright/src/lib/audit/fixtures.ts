@@ -20,7 +20,7 @@ const finished: AuditScanInfo = {
 const running: AuditScanInfo = { ...finished, status: "running", score: null, finishedAt: null };
 
 const agent = (name: AuditAgentRow["agent"], status: AuditAgentRow["status"], findingsCount = 0, error: string | null = null): AuditAgentRow => ({ agent: name, status, findingsCount, error });
-const allDone: AuditAgentRow[] = [agent("security", "succeeded", 3), agent("rls", "succeeded", 2), agent("performance", "succeeded", 1), agent("ai_cost", "succeeded", 1)];
+const allDone: AuditAgentRow[] = [agent("security", "succeeded", 3), agent("rls", "succeeded", 2), agent("performance", "succeeded", 1), agent("ai_cost", "succeeded", 1), agent("supabase_config", "succeeded", 1)];
 
 const base: Omit<AuditFindingRow, "id" | "ruleId" | "area" | "severity" | "title" | "summary"> = {
   fixHint: "",
@@ -148,15 +148,15 @@ const page = (over: Partial<AuditPageData>): AuditPageData => ({
 
 export const AUDIT_FIXTURES = {
   finished: page({}),
-  running: page({ scan: running, agents: [agent("security", "succeeded", 3), agent("rls", "running"), agent("performance", "running"), agent("ai_cost", "queued")], findings: FINDINGS.filter((f) => f.detector === "rule") }),
-  "agent-failed": page({ agents: [agent("security", "succeeded", 3), agent("rls", "failed", 0, "The database access check couldn't finish. Try again in a few minutes."), agent("performance", "succeeded", 1), agent("ai_cost", "succeeded", 1)] }),
-  "agent-skipped": page({ agents: [agent("security", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran."), agent("rls", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran."), agent("performance", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran."), agent("ai_cost", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran.")], findings: FINDINGS.filter((f) => f.detector === "rule") }),
+  running: page({ scan: running, agents: [agent("security", "succeeded", 3), agent("rls", "running"), agent("performance", "running"), agent("ai_cost", "queued"), agent("supabase_config", "queued")], findings: FINDINGS.filter((f) => f.detector === "rule") }),
+  "agent-failed": page({ agents: [agent("security", "succeeded", 3), agent("rls", "failed", 0, "The database access check couldn't finish. Try again in a few minutes."), agent("performance", "succeeded", 1), agent("ai_cost", "succeeded", 1), agent("supabase_config", "succeeded", 1)] }),
+  "agent-skipped": page({ agents: [agent("security", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran."), agent("rls", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran."), agent("performance", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran."), agent("ai_cost", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran."), agent("supabase_config", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran.")], findings: FINDINGS.filter((f) => f.detector === "rule") }),
   "low-confidence": page({ findings: [FINDINGS[3]!, FINDINGS[2]!] }),
   dismissed: page({ findings: [...FINDINGS.slice(0, 4), ...dismissedTwo] }),
   many: page({ findings: many }),
   "no-findings": page({ scan: { ...finished, score: 100 }, findings: [] }),
   "scan-failed": page({ scan: { ...finished, status: "failed", score: null, error: "We couldn't read your code index. Please run the audit again." }, agents: [], findings: [] }),
-  stopped: page({ scan: { ...running, stopped: true, canRunAgain: false }, agents: [agent("security", "succeeded", 3), agent("rls", "running"), agent("performance", "queued"), agent("ai_cost", "queued")], findings: FINDINGS.filter((f) => f.detector === "rule") }),
+  stopped: page({ scan: { ...running, stopped: true, canRunAgain: false }, agents: [agent("security", "succeeded", 3), agent("rls", "running"), agent("performance", "queued"), agent("ai_cost", "queued"), agent("supabase_config", "queued")], findings: FINDINGS.filter((f) => f.detector === "rule") }),
   empty: page({ scan: null, agents: [], findings: [] }),
   "no-index": page({ scan: null, agents: [], findings: [], hasReadyIndex: false }),
   member: page({ canManage: false }),

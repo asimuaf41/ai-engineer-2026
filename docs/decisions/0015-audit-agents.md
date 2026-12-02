@@ -20,7 +20,7 @@ against their own code. A false alarm costs trust in every other finding; a miss
   browser prefix, admin keys in browser code, RLS off, always-true policies, user metadata in policies, definer functions without a
   search path, missing foreign-key indexes, AI calls without `max_tokens`). Their findings are shown to the agents as leads and are
   never re-reported. When an agent reports the same rule id on the same file, the rule's finding wins.
-- **Four specialists in parallel:** security, database rules (RLS), performance, AI costs. Each has its own prompt (`security@1`, …),
+- **Four specialists in parallel (five since the addendum below):** security, database rules (RLS), performance, AI costs. Each has its own prompt (`security@1`, …),
   a closed list of rule ids and its own limits (14 steps, 12 findings, $0.60, 200 s). A pool of four runs them together; one audit
   is capped at $2.50 and 280 seconds.
 - **The model is chosen by `SHIPWRIGHT_AUDIT_MODEL`** (Haiku 5.5 while we build and test, Sonnet or Opus later). All model ids live in
@@ -83,3 +83,20 @@ Run `pnpm --filter shipwright eval:audit -- --app <Vibe Notes appId>` on the lat
 | cost per scan (total, per agent) | TODO |
 | model, prompt versions | TODO (security@1, rls@1, performance@1, ai_cost@1) |
 | scan id, date | TODO |
+
+## Addendum (Day 16 level-up)
+
+- **A 5th specialist, `supabase_config`.** It reads `supabase/config.toml` and the sign-in code and checks email confirmation, password rules and redirect addresses
+  (rules `supabase.email_confirmation_off`, `supabase.weak_password_policy`, `supabase.redirect_url_unsafe`, `supabase.other`; prompt `supabase_config@1`, written with
+  template 10). Like the others it is read-only and has the same limits. `findings.area` and `agent_runs.agent` allow the new name through a new migration.
+  With five agents and a pool of four, the fifth waits for a free slot.
+- **The index had to learn `config.toml`.** It was stored as kind `other`, which the agents do not read. `supabase/config.toml` is now kind `config`. An index made before
+  this change does not have it: run "Index my code" again.
+- **A real per-audit cap.** Every agent reports the cost of each step; the audit adds them up and stops everything when the total passes $2.50. Before, the cap only looked at
+  agents that had already finished, so it could never trigger. An audit where every AI agent failed is now a failed scan (not a score that reads as "no issues"), and an agent
+  that never calls a tool, or whose answer was cut off, is a failed agent.
+- **Members can no longer touch a finding the server marked `fixed`** (new migration: the update policy now limits the old status too).
+- **"Ask an expert"** on each finding saves a row in `expert_requests` (members may insert for their own workspace) and an `expert_request.created` line in the audit log
+  (ids only, never the message). **Limit: nothing notifies Asim yet.** "Asim will reply within 24 hours" is a promise the product can only keep once an email or webhook is
+  added for new rows. Until then someone has to read the table.
+- **Eval:** the answer key has 15 expected items (two for the new agent, planted in the Vibe Notes `supabase/config.toml`), and the eval prints recall per area.

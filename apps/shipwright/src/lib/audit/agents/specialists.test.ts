@@ -6,7 +6,7 @@ import { SPECIALISTS } from "./specialists.ts";
 import { DEFAULT_LIMITS } from "./types.ts";
 
 // Anything that LOOKS like one of our rule ids. "auth.uid()" and friends are SQL functions, not rule ids, so they are skipped.
-const RULE_LIKE = /\b(?:secrets|webhook|security|rls|perf|ai)\.[a-z_]+\b|\bauth\.(?!uid\b|jwt\b|role\b|email\b)[a-z_]+\b/g;
+const RULE_LIKE = /\b(?:secrets|webhook|security|rls|perf|ai|supabase)\.[a-z_]+\b|\bauth\.(?!uid\b|jwt\b|role\b|email\b)[a-z_]+\b/g;
 
 test("specialists: one per area, no more, no less", () => {
   assert.deepEqual(Object.keys(SPECIALISTS).sort(), [...AREAS].sort());
