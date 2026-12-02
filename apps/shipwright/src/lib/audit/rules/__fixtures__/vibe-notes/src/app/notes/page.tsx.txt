@@ -1,0 +1,45 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+
+type Note = { id: string; title: string; body: string; author_id: string; author?: string };
+
+export default function NotesPage() {
+  const [notes, setNotes] = useState<Note[]>([]);
+
+  useEffect(() => {
+    async function load() {
+      const { data } = await supabase.from("notes").select("*");
+      const rows = (data ?? []) as Note[];
+      for (const note of rows) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("id", note.author_id)
+          .single();
+        note.author = profile?.full_name;
+      }
+      setNotes(rows);
+    }
+    load();
+  }, []);
+
+  async function summarize(body: string) {
+    const res = await fetch("/api/summarize", { method: "POST", body: JSON.stringify({ text: body }) });
+    return (await res.json()).summary as string;
+  }
+
+  return (
+    <main>
+      <h1>My notes</h1>
+      {notes.map((n) => (
+        <article key={n.id}>
+          <h2>{n.title}</h2>
+          <p>{n.author}</p>
+          <textarea defaultValue={n.body} onChange={(e) => summarize(e.target.value)} />
+        </article>
+      ))}
+    </main>
+  );
+}

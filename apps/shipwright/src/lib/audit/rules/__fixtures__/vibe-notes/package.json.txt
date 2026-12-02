@@ -1,0 +1,15 @@
+{
+  "name": "vibe-notes-demo",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": { "dev": "next dev", "build": "next build" },
+  "dependencies": {
+    "next": "16.4.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "@supabase/supabase-js": "2.119.2",
+    "openai": "6.9.0",
+    "stripe": "20.1.0",
+    "server-only": "0.0.1"
+  }
+}

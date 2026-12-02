@@ -7,7 +7,7 @@ import { GitHubBody, GitHubSummary } from "./github-step";
 import { ReadyBody } from "./ready-step";
 import { StepShell } from "./step-shell";
 import { SupabaseBody, SupabaseSummary } from "./supabase-step";
-import type { ConnectActions } from "./types";
+import type { ConnectActions, FormAction } from "./types";
 
 // The whole "Connect your app" page, drawn from plain data. The real page builds `input` from the database; the design
 // preview builds it from fixtures. Nothing in here fetches anything, so it works in both.
@@ -16,12 +16,15 @@ export function ConnectView({
   input,
   errorValue,
   actions,
+  audit,
 }: {
   slug: string;
   input: ConnectInput;
   // Whatever was in ?error= (any string, a list, or nothing). It is turned into OUR wording and never shown as it is.
   errorValue?: unknown;
   actions: ConnectActions;
+  // Step 3: is there a finished code index to audit, and the action that starts the audit. Left out in the design preview.
+  audit?: { ready: boolean; ai: boolean; start: FormAction };
 }) {
   const state = deriveConnectState(input);
   const error = connectErrorFor(errorValue);
@@ -73,7 +76,7 @@ export function ConnectView({
         </StepShell>
 
         <StepShell number={3} title="Ready for your first scan" state={state.ready} summary={<p>Finish the steps above first.</p>}>
-          {githubDone ? <ReadyBody slug={slug} repo={githubDone.repo} project={supabaseDone?.project ?? null} canManage={state.canManage} startIndex={actions.startIndex} /> : null}
+          {githubDone ? <ReadyBody slug={slug} repo={githubDone.repo} project={supabaseDone?.project ?? null} canManage={state.canManage} startIndex={actions.startIndex} audit={audit} /> : null}
         </StepShell>
       </ol>
     </div>

@@ -43,3 +43,25 @@ export async function userCanSeeInstallationWith(octokit: Octokit, installationI
   }
   return false;
 }
+
+export type FoundInstallation = { id: number; account: string | null };
+
+// The active installations of OUR app (by its numeric App ID) that this USER can see, from the same list the check above reads.
+// Note: this also lists installations on GitHub organizations where the person is only a member.
+// Used before sending someone to GitHub's "install" page: when the app is already installed there is nothing to install, and
+// GitHub's settings page for an existing installation has no way back to us.
+export async function findAppInstallationsWith(octokit: Octokit, appId: number): Promise<FoundInstallation[]> {
+  const found: FoundInstallation[] = [];
+  let pages = 0;
+  for await (const response of octokit.paginate.iterator("GET /user/installations", { per_page: PER_PAGE })) {
+    for (const installation of response.data) {
+      // A suspended installation can not be used (the repository list would fail), so it does not count as installed.
+      if (installation.app_id !== appId || installation.suspended_at) continue;
+      const account = installation.account;
+      found.push({ id: installation.id, account: account && "login" in account ? account.login : null });
+    }
+    pages += 1;
+    if (pages >= MAX_PAGES) break;
+  }
+  return found;
+}

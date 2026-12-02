@@ -1,0 +1,8 @@
+import { adminClient } from "@/lib/supabase-admin";
+
+// Deletes a note. Called from the notes page.
+export async function DELETE(req: Request) {
+  const { id } = await req.json();
+  await adminClient().from("notes").delete().eq("id", id);
+  return Response.json({ ok: true });
+}

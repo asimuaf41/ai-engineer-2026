@@ -17,6 +17,8 @@ export type ConnectErrorCode =
   | "rate_limited"
   | "already_indexing"
   | "indexing_unavailable"
+  | "index_first"
+  | "audit_running"
   | "unknown";
 
 export type ConnectError = {
@@ -91,6 +93,16 @@ const ERRORS: Record<ConnectErrorCode, Omit<ConnectError, "code">> = {
   indexing_unavailable: {
     title: "Indexing isn't switched on here yet",
     body: "We're still setting this up. Please check back soon. Nothing was changed.",
+    retry: "none",
+  },
+  index_first: {
+    title: "Index your code first",
+    body: "An audit reads the searchable copy of your code, and there isn't a finished one yet. Press \"Index my code\", wait until it is ready, then run the audit. Nothing was changed.",
+    retry: "none",
+  },
+  audit_running: {
+    title: "An audit is already running",
+    body: "We're checking this app right now. It usually takes a few minutes, and you don't need to start it again. Nothing was changed.",
     retry: "none",
   },
   unknown: {

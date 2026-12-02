@@ -23,12 +23,13 @@ export function OrgTopBar({ org, role, orgs, apps = [] }: { org: Org; role: OrgR
         </span>
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {orgs.length >= 2 ? <OrgSwitcher currentSlug={org.slug} orgs={orgs} /> : <span className="truncate text-sm font-medium">{org.name}</span>}
-          <Badge variant="secondary" className="shrink-0">
+          <Badge variant="secondary" className="hidden shrink-0 sm:inline-flex">
             {ROLE_LABEL[role]}
           </Badge>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <CodeNav slug={org.slug} apps={apps} />
+          <CodeNav slug={org.slug} apps={apps} section="audit" />
           <ThemeToggle />
           <AuthMenu />
         </div>

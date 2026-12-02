@@ -12,6 +12,9 @@
     "test:e2e": "playwright test",
     "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.ts\"",
     "demo:record": "node scripts/record-demo.mjs",
+    "try:agent": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/try-agent.ts",
+    "try:audit": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/try-audit.ts",
+    "eval:audit": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/eval-audit.ts",
     "eval:search": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/eval-code-search.ts",
     "check:github": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/check-github-app.ts"
   },

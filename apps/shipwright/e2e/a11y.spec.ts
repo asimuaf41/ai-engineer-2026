@@ -42,6 +42,26 @@ const PAGES = [
     "member-empty",
     "loading",
   ].map((state) => `/design/code?state=${state}`),
+  // The Audit page, in each of its states (fake data, so no sign-in is needed).
+  ...[
+    "finished",
+    "running",
+    "agent-failed",
+    "agent-skipped",
+    "low-confidence",
+    "dismissed",
+    "many",
+    "no-findings",
+    "scan-failed",
+    "stopped",
+    "empty",
+    "no-index",
+    "member",
+    "member-empty",
+    "loading",
+  ].map((state) => `/design/audit?state=${state}`),
+  "/design/audit?state=empty&error=audit_running",
+  "/design/audit?state=no-index&error=index_first",
 ];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 

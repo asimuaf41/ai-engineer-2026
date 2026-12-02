@@ -1,0 +1,63 @@
+import { Badge } from "@repo/ui/components/badge";
+import { Card, CardAction, CardContent, CardFooter, CardHeader } from "@repo/ui/components/card";
+import { cn } from "@repo/ui/lib/utils";
+import { ExternalLinkIcon } from "lucide-react";
+import { clampQuote, findingLink, needsLiveCheck, originLabel, placeLabel, type AuditFindingRow, type Severity, type StatusAction } from "@/lib/audit/view-model";
+import { FindingStatusButton } from "./finding-status-button";
+
+// Full class names written out so Tailwind can see them. Severity is shown by the strip AND the word in the badge, never by color alone.
+const STRIP: Record<Severity, string> = { critical: "before:bg-critical", high: "before:bg-high", medium: "before:bg-medium", low: "before:bg-low" };
+
+// One finding: what is wrong in plain words, where, the exact code, how to fix it, and Dismiss / Reopen.
+// The quote is saved text from the founder's repository: it is only ever printed as text (React escapes it), never as HTML.
+export function FindingCard({ finding, slug, repoFullName, commitSha, setStatus }: { finding: AuditFindingRow; slug: string; repoFullName: string; commitSha: string | null; setStatus: StatusAction }) {
+  const dismissed = finding.status === "dismissed";
+  const place = placeLabel(finding);
+  const href = findingLink(repoFullName, commitSha, finding);
+  const quote = finding.quote ? clampQuote(finding.quote) : null;
+
+  return (
+    <Card className={cn("relative h-full overflow-hidden before:absolute before:inset-y-0 before:left-0 before:w-1 before:content-['']", STRIP[finding.severity], dismissed && "opacity-90")}>
+      <CardHeader>
+        <h4 className="text-base font-semibold [overflow-wrap:anywhere]">{finding.title}</h4>
+        <CardAction>
+          <Badge variant={finding.severity} className="capitalize">
+            {finding.severity}
+          </Badge>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex min-w-0 flex-col gap-3">
+        <p className="text-muted-foreground [overflow-wrap:anywhere]">{finding.summary}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">{originLabel(finding.detector, finding.confidence)}</Badge>
+          {needsLiveCheck(finding) ? <Badge variant="secondary">Needs a live check</Badge> : null}
+          {place ? (
+            href ? (
+              <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 font-mono text-xs underline underline-offset-4 [overflow-wrap:anywhere]">
+                {place}
+                <ExternalLinkIcon aria-hidden className="size-3 shrink-0" />
+                <span className="sr-only"> (opens on GitHub, in a new tab)</span>
+              </a>
+            ) : (
+              <span className="min-w-0 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{place}</span>
+            )
+          ) : null}
+        </div>
+        {quote ? (
+          <pre role="group" aria-label="The code that shows the problem" tabIndex={0} className="max-w-full overflow-x-auto rounded-md border bg-muted/50 p-3 font-mono text-xs leading-5">
+            <code>{quote.truncated ? `${quote.text}\n…` : quote.text}</code>
+          </pre>
+        ) : null}
+        {finding.fixHint ? (
+          <details className="text-sm">
+            <summary className="w-fit cursor-pointer rounded-sm font-medium underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">How to fix</summary>
+            <p className="mt-2 text-muted-foreground [overflow-wrap:anywhere]">{finding.fixHint}</p>
+          </details>
+        ) : null}
+      </CardContent>
+      <CardFooter className="mt-auto">
+        <FindingStatusButton slug={slug} findingId={finding.id} title={finding.title} target={dismissed ? "open" : "dismissed"} action={setStatus} />
+      </CardFooter>
+    </Card>
+  );
+}

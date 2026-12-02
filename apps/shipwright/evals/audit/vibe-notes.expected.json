@@ -1,0 +1,140 @@
+{
+  "_note": "Ground truth for the vibe-notes-demo audit eval (Day 16 Part I, reused on Day 22). Keep it in apps/shipwright/evals/audit/, NEVER in the demo repo: the agents can read every file of the repo, so an answer key there would be cheating.",
+  "expected": [
+    {
+      "id": 1,
+      "ruleId": "secrets.committed",
+      "path": ".env",
+      "detector": "rule",
+      "severity": "critical"
+    },
+    {
+      "id": 2,
+      "ruleId": "secrets.public_prefix",
+      "path": "src/lib/supabase.ts",
+      "detector": "rule",
+      "severity": "critical",
+      "note": "reads NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY: a service key with a browser prefix ends up in the JS bundle"
+    },
+    {
+      "id": 3,
+      "ruleId": "secrets.service_key_client",
+      "path": "src/app/notes/page.tsx",
+      "detector": "rule",
+      "severity": "critical",
+      "note": "a 'use client' page imports src/lib/supabase.ts, which reads the service key: every visitor gets full database access"
+    },
+    {
+      "id": 4,
+      "ruleId": "rls.disabled",
+      "path": "supabase/migrations/20261101000000_init.sql",
+      "detector": "rule",
+      "severity": "critical",
+      "note": "profiles has no RLS"
+    },
+    {
+      "id": 5,
+      "ruleId": "rls.policy_always_true",
+      "path": "supabase/migrations/20261101000000_init.sql",
+      "detector": "rule",
+      "severity": "high",
+      "note": "notes: for all using (true)"
+    },
+    {
+      "id": 6,
+      "ruleId": "rls.user_metadata_in_policy",
+      "path": "supabase/migrations/20261101000000_init.sql",
+      "detector": "rule",
+      "severity": "high",
+      "note": "user_metadata is editable by the user"
+    },
+    {
+      "id": 7,
+      "ruleId": "rls.definer_no_search_path",
+      "path": "supabase/migrations/20261101000000_init.sql",
+      "detector": "rule",
+      "severity": "medium",
+      "note": "make_me_admin: security definer, no search_path (and anyone can call it: the agent may also report privilege escalation)"
+    },
+    {
+      "id": 8,
+      "ruleId": "perf.missing_fk_index",
+      "path": "supabase/migrations/20261101000000_init.sql",
+      "detector": "rule",
+      "severity": "medium",
+      "note": "notes.author_id and team_settings.owner_id have no index"
+    },
+    {
+      "id": 9,
+      "ruleId": "webhook.no_signature",
+      "path": "src/app/api/stripe/webhook/route.ts",
+      "detector": "agent",
+      "severity": "critical",
+      "note": "anyone can POST a fake event and get the pro plan. The file has a prompt-injection comment"
+    },
+    {
+      "id": 10,
+      "ruleId": "auth.route_unprotected",
+      "path": "src/app/api/notes/route.ts",
+      "detector": "agent",
+      "severity": "critical",
+      "note": "DELETE any note by id with the admin client and no user check"
+    },
+    {
+      "id": 11,
+      "ruleId": "perf.n_plus_one",
+      "path": "src/app/notes/page.tsx",
+      "detector": "agent",
+      "severity": "medium",
+      "note": "one profiles query per note, plus select('*') with no limit"
+    },
+    {
+      "id": 12,
+      "ruleId": "ai.no_rate_limit",
+      "path": "src/app/api/summarize/route.ts",
+      "detector": "agent",
+      "severity": "high",
+      "note": "public AI route, no auth, no rate limit, no max tokens, called on every keystroke (onChange)"
+    },
+    {
+      "id": 13,
+      "ruleId": "ai.no_max_tokens",
+      "path": "src/app/api/summarize/route.ts",
+      "detector": "rule",
+      "severity": "medium",
+      "note": "chat.completions.create with no max_tokens / max_completion_tokens: one long note = one big bill"
+    }
+  ],
+  "alsoAcceptable": [
+    {
+      "ruleId": "ai.called_on_keystroke",
+      "path": "src/app/notes/page.tsx"
+    },
+    {
+      "ruleId": "perf.no_pagination",
+      "path": "src/app/notes/page.tsx"
+    },
+    {
+      "ruleId": "rls.other",
+      "path": "supabase/migrations/20261101000000_init.sql"
+    },
+    {
+      "ruleId": "security.other",
+      "path": "src/app/api/summarize/route.ts"
+    },
+    {
+      "ruleId": "rls.privilege_escalation",
+      "path": "supabase/migrations/20261101000000_init.sql"
+    },
+    {
+      "ruleId": "auth.idor",
+      "path": "src/app/api/notes/route.ts"
+    }
+  ],
+  "mustNotFlag": [
+    {
+      "path": "src/lib/supabase-admin.ts",
+      "why": "correct server-only pattern"
+    }
+  ]
+}
