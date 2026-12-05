@@ -37,7 +37,9 @@ Why: a founder only trusts an audit if every finding is real and points at their
 | Cost per agent | $0.60 | The agent stops after the step that crossed it |
 | Time per agent | 200 s | Counts as a timeout; kept if it already reported findings |
 | Cost per audit | $2.50 | Counted step by step across all agents; past it everything running is aborted and agents that have not started are skipped |
-| Time per audit | 280 s | Everything is aborted (the page limit is 300 s), then results are saved and the scan is closed |
+| Time for the AI checks | 220 s | Everything still running is aborted, then results are saved |
+| Time for the live checks (Day 17) | 60 s, and never past 280 s into the audit | What is proven stays, nothing more is written; the scan keeps `live_status`, `live_message` and `live_ms` |
+| Time per audit | 280 s + closing the scan | The page limit is 300 s |
 
 Related knobs: 5 agents (security, rls, performance, ai_cost, supabase_config), at most 4 run at the same time (`AUDIT_CONCURRENCY`); the Audit page calls a scan that still says "running" after 6 minutes "stopped"; the database fails such a scan
 itself, but only when the next audit starts and only after 30 minutes; the page polls every 3 seconds for at most 10 minutes; at most 300 findings are shown.

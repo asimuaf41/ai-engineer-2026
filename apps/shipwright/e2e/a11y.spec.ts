@@ -58,10 +58,14 @@ const PAGES = [
     "no-index",
     "member",
     "member-empty",
+    "live-off",
+    "live-failed",
     "loading",
   ].map((state) => `/design/audit?state=${state}`),
   "/design/audit?state=empty&error=audit_running",
   "/design/audit?state=no-index&error=index_first",
+  // The app settings page (Live checks), in each of its states.
+  ...["admin", "empty", "verified", "sandbox", "errors", "member", "loading"].map((state) => `/design/settings?state=${state}`),
 ];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 

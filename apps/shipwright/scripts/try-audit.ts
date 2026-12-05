@@ -1,4 +1,4 @@
-// Runs ONE full audit of an indexed app (rules + the four AI agents), exactly like the "Run audit" button, and prints the result.
+// Runs ONE full audit of an indexed app (rules + the AI agents + live checks), exactly like the "Run audit" button, and prints the result.
 //
 //   pnpm --filter shipwright try:audit -- --app <appId>              run one audit
 //   pnpm --filter shipwright try:audit -- --app <appId> --twice      start TWO audits at the same moment first: shows what the second click gets
@@ -81,6 +81,18 @@ async function main(): Promise<void> {
     );
   }
   for (const area of outcome.skipped) console.log(`${pad(area, 12)} skipped`);
+  // Live proof (Day 17), read back from the database: it also covers findings that only the live check found.
+  const [scan, counted] = await Promise.all([
+    admin.from("scans").select("live_status, live_message, live_ms").eq("org_id", orgId).eq("id", scanId).maybeSingle(),
+    admin.from("findings").select("status, detector").eq("org_id", orgId).eq("app_id", appId).in("status", ["open", "proven", "fixing"]),
+  ]);
+  if (scan.error || counted.error) console.log("\n(could not read the live results back)");
+  else {
+    console.log(`\nopen findings now: ${counted.data.length}  (${counted.data.filter((f) => f.detector === "live").length} found only in the live database)`);
+    console.log(`proven live:       ${counted.data.filter((f) => f.status === "proven").length}`);
+    console.log(`live status:       ${scan.data?.live_status ?? "unknown"}${scan.data?.live_ms != null ? ` in ${scan.data.live_ms} ms` : ""}${scan.data?.live_message ? ` (${scan.data.live_message})` : ""}`);
+  }
+
   console.log(`\ntotal cost: $${outcome.costUsd}`);
   console.log(`total time: ${outcome.ms} ms (${(outcome.ms / 1000).toFixed(1)} s)`);
 

@@ -85,7 +85,7 @@ async function main(): Promise<void> {
       .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
     if (result.error) dbFail("the findings", result.error);
     for (const row of result.data) {
-      findings.push({ ruleId: row.rule_id, area: row.area, severity: row.severity, detector: row.detector === "rule" || row.detector === "agent" ? row.detector : fail(`A finding has an unknown detector "${clean(String(row.detector))}".`), path: row.file_path, line: row.line, title: row.title });
+      findings.push({ ruleId: row.rule_id, area: row.area, severity: row.severity, detector: row.detector === "rule" || row.detector === "agent" || row.detector === "live" ? row.detector : fail(`A finding has an unknown detector "${clean(String(row.detector))}".`), path: row.file_path, line: row.line, title: row.title });
     }
     if (result.data.length < PAGE_SIZE) break;
   }

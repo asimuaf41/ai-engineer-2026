@@ -1,0 +1,63 @@
+# CI (Day 17): every pull request must type-check, build, and pass the smoke tests before it is merged.
+#
+# No secrets are used. The settings below are PUBLIC (they ship to every visitor's browser), so they live in GitHub Actions
+# *variables*: Settings > Secrets and variables > Actions > Variables. Placeholder values are enough; without the two Supabase
+# ones the sign-in page has no email field and smoke test 3 fails.
+#
+# SKIP_ENV_VALIDATION: the app normally refuses to build without its server secrets. CI skips that check on purpose, so this
+# catches type, build and smoke failures, NOT a variable that is missing on the hosting provider.
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Types, build, smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SKIP_ENV_VALIDATION: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The pnpm version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check-types
+      - run: pnpm build
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: apps/shipwright
+
+      - name: Smoke tests
+        run: pnpm --filter shipwright smoke
+
+      - name: Upload the test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-report
+          path: apps/shipwright/reports/smoke
+          retention-days: 7
+          if-no-files-found: ignore

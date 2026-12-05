@@ -1,7 +1,7 @@
-// 30 code searches per signed-in person per minute. Server only.
+// Per-minute limits (Day 12): 30 code searches per signed-in person, and 1 live re-check per finding. Server only.
 // Counters live in Upstash Redis when it is configured (exact across all servers, same settings as the daily quota in quota.ts).
 // Without Redis we count in memory: fine for local dev, looser on Vercel (each server instance counts on its own).
-// If Redis is configured but fails, we do NOT let searches through unlimited (each one costs an embedding call): we fall back
+// If Redis is configured but fails, we do NOT let calls through unlimited (they cost money or touch a founder's project): we fall back
 // to the memory counter, which still caps each server instance.
 import "server-only";
 import { Redis } from "@upstash/redis";
@@ -51,15 +51,20 @@ function getShared(): CounterStore | null {
   return shared;
 }
 
-export async function allowSearch(userId: string): Promise<WindowResult> {
-  const input = { key: `rl:search:${userId}`, limit: SEARCHES_PER_MINUTE, windowSeconds: 60, nowMs: Date.now() };
+async function allow(key: string, limit: number): Promise<WindowResult> {
+  const input = { key, limit, windowSeconds: 60, nowMs: Date.now() };
   const redis = getShared();
   if (redis) {
     try {
       return await checkWindow(redis, input);
     } catch {
-      console.warn("[search] rate limit store unavailable, using the per-server counter");
+      console.warn("[rate-limit] store unavailable, using the per-server counter");
     }
   }
   return checkWindow(local, input);
 }
+
+export const allowSearch = (userId: string): Promise<WindowResult> => allow(`rl:search:${userId}`, SEARCHES_PER_MINUTE);
+
+// The windows are clock minutes: two clicks on either side of a minute boundary can both pass.
+export const allowRecheck = (findingId: string): Promise<WindowResult> => allow(`rl:recheck:${findingId}`, 1);

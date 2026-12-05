@@ -197,3 +197,10 @@ test("the planted Supabase settings bugs: a wrong rule id on config.toml is half
   const other = scoreAudit(key, [finding("supabase.other", "supabase/config.toml", { area: "supabase_config" })], []);
   assert.equal(other.falseAlarms.length, 0); // supabase.other on that file is "also acceptable"
 });
+
+test("a finding found only live counts like any other: matched, and shown as found by 'live'", () => {
+  const report = scoreAudit(key, [finding("rls.disabled", "supabase/migrations/20261101000000_init.sql", { detector: "live", area: "rls" })], []);
+  const row = report.rows.find((r) => r.ruleId === "rls.disabled");
+  assert.equal(row?.result, "found");
+  assert.equal(row?.by, "live");
+});

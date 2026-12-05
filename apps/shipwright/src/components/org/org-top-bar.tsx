@@ -30,6 +30,10 @@ export function OrgTopBar({ org, role, orgs, apps = [] }: { org: Org; role: OrgR
         <div className="flex shrink-0 items-center gap-1">
           <CodeNav slug={org.slug} apps={apps} />
           <CodeNav slug={org.slug} apps={apps} section="audit" />
+          {/* No room for a third link on a phone: the Audit and Code pages link to Settings there. */}
+          <div className="hidden sm:block">
+            <CodeNav slug={org.slug} apps={apps} section="settings" />
+          </div>
           <ThemeToggle />
           <AuthMenu />
         </div>
