@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import type { AgentResult } from "./agents/types.ts";
 import { DEFAULT_LIMITS } from "./agents/types.ts";
 import { AREAS, type Area } from "./catalog.ts";
@@ -77,6 +77,12 @@ function fakes(over: Partial<AuditDeps> = {}) {
       finishes.push({ status, error });
       return status === "succeeded" ? 82 : 0;
     },
+    runLive: async () => {
+      log.push("live");
+    },
+    liveFailed: async () => {
+      log.push("live:failed");
+    },
     now: () => Date.now(),
     ...over,
   };
@@ -85,7 +91,7 @@ function fakes(over: Partial<AuditDeps> = {}) {
 
 const countOf = (log: string[], prefix: string) => log.filter((line) => line.startsWith(prefix)).length;
 
-test("order: load, rules, save rule findings, agents, save agent findings, usage, finish, audit log", async () => {
+test("order: load, rules, save rule findings, agents, save agent findings, usage, live checks, finish, audit log", async () => {
   const f = fakes({
     runAgent: async (config) => result(config.area, { findings: config.area === "security" ? [finding({ rule_id: "auth.idor" })] : [] }),
   });
@@ -100,7 +106,7 @@ test("order: load, rules, save rule findings, agents, save agent findings, usage
   const lastUsage = Math.max(...log.map((line, i) => (line.startsWith("usage:") ? i : -1)));
   assert.ok(firstUsage > lastAgentWrite); // usage comes after the agents...
   assert.equal(log[lastUsage + 1], "save:1"); // ...and BEFORE the agent findings are saved (one: auth.idor)
-  assert.deepEqual(log.slice(lastUsage + 2), ["finish:succeeded", "audit:audit.finished"]);
+  assert.deepEqual(log.slice(lastUsage + 2), ["live", "finish:succeeded", "audit:audit.finished"]);
   assert.equal(countOf(log, "finish:"), 1);
 });
 
@@ -402,4 +408,80 @@ test("AI on but no agent could even start (out of time): failed, with a message 
   assert.equal(outcome.agents.length, 0);
   assert.match(outcome.error ?? "", /ran out of time or budget/);
   assert.deepEqual(f.finishes.map((x) => x.status), ["failed"]);
+});
+
+test("live checks: 60 s at most, and only what is left before the 280 s mark", async () => {
+  for (const [usedBefore, expected] of [[0, 60_000], [220_000, 60_000], [250_000, 30_000], [290_000, -10_000]] as const) {
+    let clock = 0;
+    const given: number[] = [];
+    const f = fakes({
+      aiConfigured: false,
+      now: () => clock,
+      loadInputs: async () => {
+        clock = usedBefore;
+        return { files: [], chunksByPath: new Map(), filesTruncated: false, chunksTruncated: false };
+      },
+      runLive: async (timeMs) => void given.push(timeMs),
+    });
+    await runAuditCore(input, f.deps);
+    assert.deepEqual(given, [expected], `used ${usedBefore}`);
+  }
+});
+
+test("live checks: when they throw, the audit still succeeds and the live status is recorded as failed", async () => {
+  const warn = mock.method(console, "warn", () => {});
+  try {
+    const f = fakes({ runLive: async () => Promise.reject(new Error("boom")) });
+    const outcome = await runAuditCore(input, f.deps);
+    assert.equal(outcome.status, "succeeded");
+    assert.equal(outcome.error, undefined);
+    assert.deepEqual(f.log.slice(-3), ["live:failed", "finish:succeeded", "audit:audit.finished"]);
+  } finally {
+    warn.mock.restore();
+  }
+});
+
+test("live checks: even if recording the failure fails, the scan is finished", async () => {
+  const warn = mock.method(console, "warn", () => {});
+  try {
+    const f = fakes({ runLive: async () => Promise.reject(new Error("boom")), liveFailed: async () => Promise.reject(new Error("db")) });
+    const outcome = await runAuditCore(input, f.deps);
+    assert.equal(outcome.status, "succeeded");
+    assert.equal(f.finishes.length, 1);
+  } finally {
+    warn.mock.restore();
+  }
+});
+
+test("live checks: they run even when no AI check worked (the rule findings are saved)", async () => {
+  const warn = mock.method(console, "warn", () => {});
+  try {
+    const f = fakes({ runAgent: async () => Promise.reject(new Error("down")) });
+    const outcome = await runAuditCore(input, f.deps);
+    assert.equal(outcome.status, "failed");
+    assert.ok(f.log.indexOf("live") < f.log.indexOf("finish:failed"));
+  } finally {
+    warn.mock.restore();
+  }
+});
+
+test("live checks: a step that never comes back is given up on, and the scan is still finished", async () => {
+  const warn = mock.method(console, "warn", () => {});
+  try {
+    let clock = 0;
+    const f = fakes({
+      aiConfigured: false,
+      now: () => clock,
+      loadInputs: async () => {
+        clock = 280_000; // no time left, so only the short extra wait applies
+        return { files: [], chunksByPath: new Map(), filesTruncated: false, chunksTruncated: false };
+      },
+      runLive: () => new Promise<void>(() => {}),
+    });
+    const outcome = await runAuditCore(input, f.deps, { liveGraceMs: 10 });
+    assert.equal(outcome.status, "succeeded");
+    assert.deepEqual(f.log.slice(-3), ["live:failed", "finish:succeeded", "audit:audit.finished"]);
+  } finally {
+    warn.mock.restore();
+  }
 });

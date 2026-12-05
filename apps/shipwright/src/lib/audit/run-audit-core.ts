@@ -7,12 +7,13 @@
 //   3. agents, four at a time: agent_runs "running" -> "succeeded" / "failed" / "skipped"
 //   4. usage_events (one row per agent that ran): the money is on the bill even if saving the findings fails next
 //   5. merge, then save the agent findings
-//   6. finish_scan -> score, then the audit_log line
+//   6. the live checks (Day 17): prove what we can against the running app, in at most 60 s. They can never fail the audit
+//   7. finish_scan -> score, then the audit_log line
 // A scan is never left "running": any error on the way ends in finish_scan("failed", plain message).
 import type { AgentResult, SpecialistConfig, SpecialistInputs } from "./agents/types.ts";
 import type { Area } from "./catalog.ts";
 import type { AgentRunPatch, AuditInputs } from "./db.ts";
-import { AUDIT_ABORT_MS, AUDIT_BUDGET_USD, AUDIT_CONCURRENCY, mergeFindings, runPool } from "./merge.ts";
+import { AUDIT_ABORT_MS, AUDIT_BUDGET_USD, AUDIT_CONCURRENCY, AUDIT_LIVE_END_MS, LIVE_GRACE_MS, LIVE_STEP_MS, mergeFindings, runPool } from "./merge.ts";
 import type { Finding } from "./schema.ts";
 
 export type AuditInput = { orgId: string; appId: string; scanId: string; indexId: string; areas: Area[] };
@@ -30,10 +31,13 @@ export type AuditDeps = {
   recordUsage(row: { agent: Area; promptVersion: string; tokens: number; costUsd: number }): Promise<void>;
   recordAudit(action: "audit.finished", metadata: Record<string, number | string>): Promise<void>;
   finishScan(status: "succeeded" | "failed", error?: string): Promise<number>;
+  // Live checks. Does nothing when they are switched off for the app. timeMs is how long it may take (can be 0 or less).
+  runLive(timeMs: number): Promise<void>;
+  liveFailed(ms: number): Promise<void>; // records live status "failed" after runLive threw
   now(): number;
 };
 
-export type AuditOptions = { abortAfterMs?: number; budgetUsd?: number; concurrency?: number };
+export type AuditOptions = { abortAfterMs?: number; budgetUsd?: number; concurrency?: number; liveGraceMs?: number };
 
 export type AuditOutcome = {
   status: "succeeded" | "failed";
@@ -63,6 +67,19 @@ const FAILURE_TEXT: Record<Phase, string> = {
   save_agents: "We couldn't save the results. Please run the audit again.",
   finish: "The audit stopped unexpectedly. Please run it again.",
 };
+
+// Waits for `work`, but not longer than `ms`: then it throws, so a hanging request can't keep the scan from being closed.
+async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error("Took too long"), { name: "TimeoutError" })), ms);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // Only a short, safe description of an error goes to the logs: its name and database code, never its message (that can carry code).
 const describe = (error: unknown) => `${error instanceof Error ? error.name : "unknown"} code=${(error as { code?: unknown } | null)?.code ?? "none"}`;
@@ -175,6 +192,16 @@ export async function runAuditCore(input: AuditInput, deps: AuditDeps, options: 
       agents.flatMap((agent) => agent.findings),
     );
     await deps.saveFindings(merged.agentFindings);
+
+    // Everything is saved and the scan is still running, which is what live proof needs. Whatever happens here, the audit goes on.
+    const liveStarted = deps.now();
+    try {
+      const liveMs = Math.min(LIVE_STEP_MS, AUDIT_LIVE_END_MS - (liveStarted - started));
+      await within(deps.runLive(liveMs), Math.max(0, liveMs) + (options.liveGraceMs ?? LIVE_GRACE_MS));
+    } catch (error) {
+      console.warn(`[audit] live checks failed: ${describe(error)} scan=${input.scanId}`);
+      await note("live status", () => deps.liveFailed(deps.now() - liveStarted), 2);
+    }
 
     phase = "finish";
     // With AI switched on, an audit where not one agent finished is not a good scan: a score here would read as "no issues".

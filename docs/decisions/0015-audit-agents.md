@@ -100,3 +100,12 @@ Run `pnpm --filter shipwright eval:audit -- --app <Vibe Notes appId>` on the lat
   (ids only, never the message). **Limit: nothing notifies Asim yet.** "Asim will reply within 24 hours" is a promise the product can only keep once an email or webhook is
   added for new rows. Until then someone has to read the table.
 - **Eval:** the answer key has 15 expected items (two for the new agent, planted in the Vibe Notes `supabase/config.toml`), and the eval prints recall per area.
+
+## Addendum (Day 17: live proof inside the audit)
+
+- **Order:** rules, agents, save findings, **live checks**, finish the scan. Live checks run only when the founder switched them on for the app, and they can never fail an
+  audit: if they break, the scan still succeeds with `live_status = 'failed'` and a plain reason on the page.
+- **Time:** the AI checks now stop at 220 s (before: 280 s), so the live checks have 60 s inside the 300 s page limit. A very slow audit may cut off the last agent; what it
+  had already reported is kept.
+- **Proof does not change severity or the score.** It changes the finding's status (`open` or `proven`), and both count the same.
+- **Re-check:** owners and admins, one finding at a time, at most once per finding per clock minute.

@@ -8,6 +8,8 @@ import {
   groupBySeverity,
   needsLiveCheck,
   originLabel,
+  liveHeader,
+  proofState,
   placeLabel,
   quoteFromEvidence,
   runButtonState,
@@ -28,6 +30,8 @@ const row = (over: Partial<AuditFindingRow> = {}): AuditFindingRow => ({
   title: "t",
   summary: "s",
   fixHint: "",
+  liveChecks: [],
+  canRecheck: false,
   confidence: "high",
   detector: "agent",
   status: "open",
@@ -186,4 +190,54 @@ test("expert message: trimmed, 10 to 2000 characters, invisible characters remov
   assert.equal(long.ok, false);
   assert.match(!long.ok ? long.error : "", /under 2000 characters \(you wrote 2001\)/);
   assert.deepEqual(validateExpertMessage("Help\u202e me please"), { ok: true, message: "Help me please" });
+});
+
+test("live findings are labelled 'Found in your live database', never 'AI', and never ask for a live check", () => {
+  assert.equal(originLabel("live", "high"), "Found in your live database");
+  assert.equal(originLabel("live", "low"), "Found in your live database");
+  assert.equal(needsLiveCheck({ detector: "live", confidence: "low" }), false);
+});
+
+// ───────────── live proof (Day 17, Prompt 4) ─────────────
+
+const rows = (...results: ("proven" | "not_reproduced" | "inconclusive")[]) => results.map((result) => ({ result }));
+
+test("the badge: status first, then the live check rows", () => {
+  assert.equal(proofState("proven", rows("proven")), "proven");
+  assert.equal(proofState("proven", rows("inconclusive")), "proven");
+  assert.equal(proofState("open", rows("not_reproduced")), "not_reproduced");
+  assert.equal(proofState("open", rows("inconclusive", "not_reproduced")), "not_reproduced");
+  assert.equal(proofState("open", rows("inconclusive", "inconclusive")), "couldnt_check");
+  assert.equal(proofState("open", []), "code_only");
+  assert.equal(proofState("dismissed", []), "code_only");
+});
+
+test("the badge: an old proof on a reopened finding is history, not current", () => {
+  assert.equal(proofState("open", rows("proven")), "code_only");
+  assert.equal(proofState("open", rows("proven", "not_reproduced")), "code_only");
+});
+
+test("an unsure AI finding stops asking for a live check once one has looked", () => {
+  assert.equal(needsLiveCheck({ detector: "agent", confidence: "low", status: "open", liveChecks: [] }), true);
+  assert.equal(needsLiveCheck({ detector: "agent", confidence: "low", status: "open", liveChecks: rows("inconclusive") }), false);
+});
+
+test("the header line for live checks", () => {
+  const scan = (liveStatus: "skipped" | "ran" | "failed", liveMessage: string | null = null) => ({ liveStatus, liveMessage });
+  const header = (over: Partial<Parameters<typeof liveHeader>[0]>) => liveHeader({ enabled: true, active: false, scan: scan("ran"), provenCount: 7, ...over });
+  assert.deepEqual(header({}), { text: "Live checks: ran · 7 proven", message: null, setUp: false });
+  assert.deepEqual(header({ enabled: false }), { text: "Live checks: off", message: null, setUp: true });
+  assert.equal(header({ active: true }).text, "Live checks: they run at the end of this audit");
+  assert.equal(header({ scan: null }).text, "Live checks: on · they run with your next audit");
+  assert.equal(header({ scan: scan("skipped") }).text, "Live checks: on · they run with your next audit");
+  assert.deepEqual(header({ scan: scan("skipped", "Add your key.") }), { text: "Live checks: skipped", message: "Add your key.", setUp: false });
+  assert.deepEqual(header({ scan: scan("failed", "Reconnect Supabase to run live checks") }), { text: "Live checks: failed", message: "Reconnect Supabase to run live checks", setUp: false });
+  assert.match(header({ scan: scan("failed") }).message ?? "", /couldn't run/);
+});
+
+test("the badge: a live-only finding never says 'code evidence only', it has no code", () => {
+  assert.equal(proofState("open", rows("proven"), "live"), "couldnt_check");
+  assert.equal(proofState("open", [], "live"), "couldnt_check");
+  assert.equal(proofState("open", rows("not_reproduced"), "live"), "not_reproduced");
+  assert.equal(proofState("proven", rows("proven"), "live"), "proven");
 });

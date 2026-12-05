@@ -12,7 +12,7 @@ import type { FormAction } from "@/components/connect/types";
 import { connectErrorFor } from "@/lib/connect/errors";
 import { formatUtc, shortSha } from "@/lib/code-index/view-data";
 import type { AuditPageData } from "@/lib/audit/view";
-import { AREA_LABEL, groupBySeverity, runButtonState, severityCounts, splitDismissed, type ExpertAction, type StatusAction } from "@/lib/audit/view-model";
+import { AREA_LABEL, groupBySeverity, liveHeader, runButtonState, severityCounts, splitDismissed, type ExpertAction, type RecheckAction, type StatusAction } from "@/lib/audit/view-model";
 import { AgentCards } from "./agent-cards";
 import { FindingCard } from "./finding-card";
 import { ScoreBlock } from "./score-block";
@@ -29,7 +29,7 @@ const WHAT_WE_CHECK = [
 
 // The whole Audit page, drawn from plain data (the real page reads it as the signed-in person; the design preview uses fake data).
 // Nothing in here fetches anything. Owners and admins get the Run button; every member can read and dismiss.
-export function AuditView({ data, errorValue, start, setStatus, askExpert }: { data: AuditPageData; errorValue?: unknown; start: FormAction; setStatus: StatusAction; askExpert: ExpertAction }) {
+export function AuditView({ data, errorValue, start, setStatus, askExpert, recheck }: { data: AuditPageData; errorValue?: unknown; start: FormAction; setStatus: StatusAction; askExpert: ExpertAction; recheck: RecheckAction }) {
   const { scan } = data;
   const active = scan !== null && (scan.status === "running" || scan.status === "queued") && !scan.stopped;
   const finished = scan !== null && scan.status === "succeeded";
@@ -40,6 +40,9 @@ export function AuditView({ data, errorValue, start, setStatus, askExpert }: { d
   const groups = groupBySeverity(open);
   const when = scan ? (scan.finishedAt ?? scan.startedAt) : null;
   const codePage = `/o/${data.slug}/apps/${data.appId}/code`;
+  const settingsPage = `/o/${data.slug}/apps/${data.appId}/settings`;
+  const live = liveHeader({ enabled: data.liveEnabled, active, scan, provenCount: open.filter((finding) => finding.status === "proven").length });
+  const card = { slug: data.slug, repoFullName: data.repoFullName, setStatus, askExpert, recheck: data.canManage && data.liveEnabled ? recheck : null };
 
   const runForm = (label: string) => (
     <form action={start}>
@@ -66,6 +69,18 @@ export function AuditView({ data, errorValue, start, setStatus, askExpert }: { d
               ) : null}
             </p>
           ) : null}
+          <p className="text-sm text-muted-foreground">
+            {live.text}
+            {live.setUp ? (
+              <>
+                {" · "}
+                <Link href={settingsPage} className="text-foreground underline underline-offset-4">
+                  Set them up <span aria-hidden>→</span>
+                </Link>
+              </>
+            ) : null}
+          </p>
+          {live.message ? <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{live.message}</p> : null}
         </div>
         <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
           <div className="flex flex-wrap items-center gap-2">
@@ -82,6 +97,9 @@ export function AuditView({ data, errorValue, start, setStatus, askExpert }: { d
             ) : null}
             <Button asChild variant="outline" size="lg" className="h-11">
               <Link href={codePage}>Code index</Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="h-11">
+              <Link href={settingsPage}>Settings</Link>
             </Button>
           </div>
           {button === "no_index" ? (
@@ -185,7 +203,7 @@ export function AuditView({ data, errorValue, start, setStatus, askExpert }: { d
                   <Stagger className="grid grid-cols-1 gap-3">
                     {group.findings.map((finding) => (
                       <StaggerItem key={finding.id}>
-                        <FindingCard finding={finding} slug={data.slug} repoFullName={data.repoFullName} commitSha={scan.commitSha} setStatus={setStatus} askExpert={askExpert} />
+                        <FindingCard finding={finding} commitSha={scan.commitSha} {...card} />
                       </StaggerItem>
                     ))}
                   </Stagger>
@@ -198,7 +216,7 @@ export function AuditView({ data, errorValue, start, setStatus, askExpert }: { d
                 <div className="mt-3 grid grid-cols-1 gap-3">
                   <h3 className="sr-only">Dismissed findings</h3>
                   {dismissed.map((finding) => (
-                    <FindingCard key={finding.id} finding={finding} slug={data.slug} repoFullName={data.repoFullName} commitSha={scan.commitSha} setStatus={setStatus} askExpert={askExpert} />
+                    <FindingCard key={finding.id} finding={finding} commitSha={scan.commitSha} {...card} />
                   ))}
                 </div>
               </details>

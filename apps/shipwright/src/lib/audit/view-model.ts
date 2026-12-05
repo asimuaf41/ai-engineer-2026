@@ -7,6 +7,7 @@ export const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 export type Severity = (typeof SEVERITIES)[number];
 export type Confidence = "high" | "medium" | "low";
 export type FindingStatus = "open" | "proven" | "fixing" | "dismissed";
+export type Detector = "rule" | "agent" | "live"; // who found it: code rules, an AI reviewer, or only a live check
 export type AgentStatus = "queued" | "running" | "succeeded" | "failed" | "skipped";
 
 export type AuditFindingRow = {
@@ -18,13 +19,18 @@ export type AuditFindingRow = {
   summary: string;
   fixHint: string;
   confidence: Confidence;
-  detector: "rule" | "agent";
+  detector: Detector;
   status: FindingStatus;
   filePath: string | null;
   line: number | null;
   endLine: number | null;
   quote: string | null; // the saved code quote (plain text, never HTML)
+  liveChecks: LiveCheckRow[]; // newest first; empty until a live check has looked at it
+  canRecheck: boolean; // a live check exists for this rule and the finding is still open or proven
 };
+
+export type LiveCheckResult = "proven" | "not_reproduced" | "inconclusive";
+export type LiveCheckRow = { checkId: string; result: LiveCheckResult; summary: string; checkedAt: string };
 
 export const AREA_LABEL: Record<Area, string> = { security: "Security", rls: "Database rules", performance: "Performance", ai_cost: "AI costs", supabase_config: "Supabase settings" };
 
@@ -50,10 +56,51 @@ export function splitDismissed<T extends { status: FindingStatus }>(findings: re
   return { active: findings.filter((finding) => finding.status !== "dismissed"), dismissed: findings.filter((finding) => finding.status === "dismissed") };
 }
 
-export const originLabel = (detector: "rule" | "agent", confidence: Confidence): string => (detector === "rule" ? "Rule" : `AI · ${confidence} confidence`);
+export const originLabel = (detector: Detector, confidence: Confidence): string => (detector === "rule" ? "Rule" : detector === "live" ? "Found in your live database" : `AI · ${confidence} confidence`);
 
-// The AI was unsure: the finding is real text from the code, but a live check (Day 17) has to confirm it.
-export const needsLiveCheck = (finding: { detector: "rule" | "agent"; confidence: Confidence }): boolean => finding.detector === "agent" && finding.confidence === "low";
+// The AI was unsure: the finding is real text from the code, but a live check (Day 17) has to confirm it. Gone once one has looked.
+export const needsLiveCheck = (finding: { detector: Detector; confidence: Confidence; status?: FindingStatus; liveChecks?: readonly unknown[] }): boolean =>
+  finding.detector === "agent" && finding.confidence === "low" && finding.status !== "proven" && (finding.liveChecks?.length ?? 0) === 0;
+
+// ── live proof ────────────────────────────────────────────────────────────────────────────────────────────
+
+export type ProofState = "proven" | "not_reproduced" | "couldnt_check" | "code_only";
+
+export const PROOF_LABEL: Record<ProofState, string> = { proven: "Proven live", not_reproduced: "Not reproduced", couldnt_check: "Couldn't check", code_only: "Code evidence only" };
+
+// The badge. The finding's status comes first, then the live check rows. An old "proven" row on a finding that is no longer "proven"
+// (dismissed, then reopened) is history, so the badge falls back to "Code evidence only" until it is checked again.
+// A finding that only the live check found has no code to fall back on: where others say "code evidence only", it says "couldn't check".
+export function proofState(status: FindingStatus, checks: readonly { result: LiveCheckResult }[], detector?: Detector): ProofState {
+  if (status === "proven") return "proven";
+  const unproven: ProofState = detector === "live" ? "couldnt_check" : "code_only";
+  if (checks.length === 0) return unproven;
+  const has = (result: LiveCheckResult) => checks.some((check) => check.result === result);
+  if (has("proven")) return unproven;
+  return has("not_reproduced") ? "not_reproduced" : "couldnt_check";
+}
+
+export type LiveStatus = "skipped" | "ran" | "failed";
+export type LiveHeader = { text: string; message: string | null; setUp: boolean };
+
+const LIVE_FAILED = "Live checks couldn't run this time. Your code results are complete.";
+
+// The one line under the page title. `active`: an audit is running right now.
+export function liveHeader(input: { enabled: boolean; active: boolean; scan: { liveStatus: LiveStatus; liveMessage: string | null } | null; provenCount: number }): LiveHeader {
+  const line = (text: string, message: string | null = null): LiveHeader => ({ text: `Live checks: ${text}`, message, setUp: false });
+  if (!input.enabled) return { text: "Live checks: off", message: null, setUp: true };
+  if (input.active) return line("they run at the end of this audit");
+  const next = line("on · they run with your next audit");
+  const { scan } = input;
+  if (!scan) return next;
+  if (scan.liveStatus === "ran") return line(`ran · ${input.provenCount} proven`, scan.liveMessage);
+  if (scan.liveStatus === "failed") return line("failed", scan.liveMessage ?? LIVE_FAILED);
+  return scan.liveMessage ? line("skipped", scan.liveMessage) : next;
+}
+
+// The server action behind "Re-check" (the design preview passes a harmless one).
+export type RecheckResult = { ok: true; message: string } | { ok: false; message: string };
+export type RecheckAction = (slug: string, findingId: string) => Promise<RecheckResult>;
 
 // ── the quote ─────────────────────────────────────────────────────────────────────────────────────────────
 

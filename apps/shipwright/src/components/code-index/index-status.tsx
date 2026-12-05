@@ -42,6 +42,9 @@ export function CodeHeader({ data, reindex }: { data: CodeIndexData; reindex: Re
             <Link href={`/o/${data.slug}/apps/${data.appId}/audit`}>View audit</Link>
           </Button>
         ) : null}
+        <Button asChild variant="outline" size="lg" className="h-11">
+          <Link href={`/o/${data.slug}/apps/${data.appId}/settings`}>Settings</Link>
+        </Button>
         {canManage && ready && !running ? (
           <form action={reindex}>
             <IndexButton label="Re-index" variant="outline" />

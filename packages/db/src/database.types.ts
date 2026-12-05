@@ -35,14 +35,14 @@ isOneToOne: false
                   ]
                 },"apps": {
                   Row: {
-                    "created_at": string,"default_branch": string,"id": string,"name": string,"org_id": string,"repo_full_name": string,"supabase_project_ref": string | null
+                    "created_at": string,"default_branch": string,"id": string,"live_checks_enabled": boolean,"name": string,"org_id": string,"production_url": string | null,"repo_full_name": string,"site_verified_at": string | null,"site_verify_token": string,"supabase_project_ref": string | null,"supabase_publishable_key": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"default_branch": string,"id"?: string,"name": string,"org_id": string,"repo_full_name": string,"supabase_project_ref"?: string | null
+                    "created_at"?: string,"default_branch": string,"id"?: string,"live_checks_enabled"?: boolean,"name": string,"org_id": string,"production_url"?: string | null,"repo_full_name": string,"site_verified_at"?: string | null,"site_verify_token"?: string,"supabase_project_ref"?: string | null,"supabase_publishable_key"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"default_branch"?: string,"id"?: string,"name"?: string,"org_id"?: string,"repo_full_name"?: string,"supabase_project_ref"?: string | null
+                    "created_at"?: string,"default_branch"?: string,"id"?: string,"live_checks_enabled"?: boolean,"name"?: string,"org_id"?: string,"production_url"?: string | null,"repo_full_name"?: string,"site_verified_at"?: string | null,"site_verify_token"?: string,"supabase_project_ref"?: string | null,"supabase_publishable_key"?: string | null
                   }
                   Relationships: [
                     {
@@ -197,14 +197,14 @@ isOneToOne: false
                   ]
                 },"evidence": {
                   Row: {
-                    "captured_at": string,"data": NonNullable<Json>,"finding_id": string,"id": string,"kind": string,"org_id": string,"summary": string
+                    "captured_at": string,"check_id": string | null,"data": NonNullable<Json>,"finding_id": string,"id": string,"kind": string,"org_id": string,"result": string | null,"summary": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "captured_at"?: string,"data"?: NonNullable<Json>,"finding_id": string,"id"?: string,"kind": string,"org_id": string,"summary": string
+                    "captured_at"?: string,"check_id"?: string | null,"data"?: NonNullable<Json>,"finding_id": string,"id"?: string,"kind": string,"org_id": string,"result"?: string | null,"summary": string
                   }
                   Update: {
-                    "captured_at"?: string,"data"?: NonNullable<Json>,"finding_id"?: string,"id"?: string,"kind"?: string,"org_id"?: string,"summary"?: string
+                    "captured_at"?: string,"check_id"?: string | null,"data"?: NonNullable<Json>,"finding_id"?: string,"id"?: string,"kind"?: string,"org_id"?: string,"result"?: string | null,"summary"?: string
                   }
                   Relationships: [
                     {
@@ -255,14 +255,14 @@ isOneToOne: false
                   ]
                 },"findings": {
                   Row: {
-                    "app_id": string,"area": string,"confidence": string,"created_at": string,"detector": string,"end_line": number | null,"file_path": string | null,"fingerprint": string,"first_seen_scan_id": string | null,"fix_hint": string,"id": string,"last_seen_scan_id": string | null,"line": number | null,"missed_scans": number,"org_id": string,"rule_id": string,"severity": string,"status": string,"summary": string,"symbol": string | null,"title": string,"updated_at": string
+                    "app_id": string,"area": string,"confidence": string,"created_at": string,"detector": string,"end_line": number | null,"file_path": string | null,"fingerprint": string,"first_seen_scan_id": string | null,"fix_hint": string,"id": string,"last_seen_scan_id": string | null,"line": number | null,"missed_scans": number,"org_id": string,"proven_at": string | null,"rule_id": string,"severity": string,"status": string,"summary": string,"symbol": string | null,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "app_id": string,"area": string,"confidence"?: string,"created_at"?: string,"detector"?: string,"end_line"?: number | null,"file_path"?: string | null,"fingerprint": string,"first_seen_scan_id"?: string | null,"fix_hint"?: string,"id"?: string,"last_seen_scan_id"?: string | null,"line"?: number | null,"missed_scans"?: number,"org_id": string,"rule_id": string,"severity": string,"status"?: string,"summary"?: string,"symbol"?: string | null,"title": string,"updated_at"?: string
+                    "app_id": string,"area": string,"confidence"?: string,"created_at"?: string,"detector"?: string,"end_line"?: number | null,"file_path"?: string | null,"fingerprint": string,"first_seen_scan_id"?: string | null,"fix_hint"?: string,"id"?: string,"last_seen_scan_id"?: string | null,"line"?: number | null,"missed_scans"?: number,"org_id": string,"proven_at"?: string | null,"rule_id": string,"severity": string,"status"?: string,"summary"?: string,"symbol"?: string | null,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "app_id"?: string,"area"?: string,"confidence"?: string,"created_at"?: string,"detector"?: string,"end_line"?: number | null,"file_path"?: string | null,"fingerprint"?: string,"first_seen_scan_id"?: string | null,"fix_hint"?: string,"id"?: string,"last_seen_scan_id"?: string | null,"line"?: number | null,"missed_scans"?: number,"org_id"?: string,"rule_id"?: string,"severity"?: string,"status"?: string,"summary"?: string,"symbol"?: string | null,"title"?: string,"updated_at"?: string
+                    "app_id"?: string,"area"?: string,"confidence"?: string,"created_at"?: string,"detector"?: string,"end_line"?: number | null,"file_path"?: string | null,"fingerprint"?: string,"first_seen_scan_id"?: string | null,"fix_hint"?: string,"id"?: string,"last_seen_scan_id"?: string | null,"line"?: number | null,"missed_scans"?: number,"org_id"?: string,"proven_at"?: string | null,"rule_id"?: string,"severity"?: string,"status"?: string,"summary"?: string,"symbol"?: string | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -353,14 +353,14 @@ isOneToOne: false
                   ]
                 },"scans": {
                   Row: {
-                    "app_id": string,"commit_sha": string | null,"created_at": string,"error": string | null,"finished_at": string | null,"id": string,"index_id": string | null,"kind": string,"org_id": string,"score": number | null,"started_at": string | null,"status": string,"trigger": string
+                    "app_id": string,"commit_sha": string | null,"created_at": string,"error": string | null,"finished_at": string | null,"id": string,"index_id": string | null,"kind": string,"live_message": string | null,"live_ms": number | null,"live_status": string,"org_id": string,"score": number | null,"started_at": string | null,"status": string,"trigger": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "app_id": string,"commit_sha"?: string | null,"created_at"?: string,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"index_id"?: string | null,"kind"?: string,"org_id": string,"score"?: number | null,"started_at"?: string | null,"status"?: string,"trigger"?: string
+                    "app_id": string,"commit_sha"?: string | null,"created_at"?: string,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"index_id"?: string | null,"kind"?: string,"live_message"?: string | null,"live_ms"?: number | null,"live_status"?: string,"org_id": string,"score"?: number | null,"started_at"?: string | null,"status"?: string,"trigger"?: string
                   }
                   Update: {
-                    "app_id"?: string,"commit_sha"?: string | null,"created_at"?: string,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"index_id"?: string | null,"kind"?: string,"org_id"?: string,"score"?: number | null,"started_at"?: string | null,"status"?: string,"trigger"?: string
+                    "app_id"?: string,"commit_sha"?: string | null,"created_at"?: string,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"index_id"?: string | null,"kind"?: string,"live_message"?: string | null,"live_ms"?: number | null,"live_status"?: string,"org_id"?: string,"score"?: number | null,"started_at"?: string | null,"status"?: string,"trigger"?: string
                   }
                   Relationships: [
                     {
@@ -458,6 +458,9 @@ isOneToOne: false
 "save_findings":
 { Args: { "p_app_id": string,"p_findings": Json,"p_org_id": string,"p_scan_id": string }; Returns: number
                            },
+"save_proof":
+{ Args: { "p_check_id": string,"p_data"?: Json,"p_finding_id": string,"p_kind": string,"p_org_id": string,"p_result": string,"p_summary": string }; Returns: string
+                           },
 "search_code":
 { Args: { "p_app_id": string,"p_match_count"?: number,"p_org_id": string,"p_query_embedding"?: string,"p_query_text": string,"p_rrf_k"?: number }; Returns: {
               "chunk_id": number,"content": string,"end_line": number,"matched_by": string,"path": string,"score": number,"start_line": number,"symbol": string
@@ -465,6 +468,12 @@ isOneToOne: false
                            },
 "set_connection_status":
 { Args: { "p_connection_id": string,"p_org_id": string,"p_status": string }; Returns: boolean
+                           },
+"set_live_details":
+{ Args: { "p_message": string,"p_ms": number,"p_org_id": string,"p_scan_id": string,"p_status": string }; Returns: undefined
+                           },
+"set_live_status":
+{ Args: { "p_org_id": string,"p_scan_id": string,"p_status": string }; Returns: undefined
                            },
 "start_scan":
 { Args: { "p_agents"?: (string)[],"p_app_id": string,"p_index_id": string,"p_kind"?: string,"p_org_id": string,"p_trigger"?: string }; Returns: string

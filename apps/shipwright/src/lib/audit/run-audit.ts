@@ -7,9 +7,10 @@ import { AUDIT_MODEL } from "@/lib/ai/models";
 import { recordAudit } from "@/lib/audit";
 import { runSpecialistLive } from "@/lib/audit/agents/live";
 import { SPECIALISTS } from "@/lib/audit/agents/specialists";
-import { finishScan, loadAuditInputs, recordAuditUsage, saveFindings, updateAgentRun } from "@/lib/audit/db";
+import { finishScan, loadAuditInputs, loadLiveApp, recordAuditUsage, saveFindings, setLiveDetails, updateAgentRun } from "@/lib/audit/db";
 import { runAuditCore, type AuditDeps, type AuditInput, type AuditOutcome } from "@/lib/audit/run-audit-core";
 import { runRules } from "@/lib/audit/rules";
+import { proveFindings } from "@/lib/live/prove";
 
 export type { AuditInput, AuditOutcome };
 
@@ -45,6 +46,14 @@ function buildDeps(input: AuditInput): AuditDeps {
     recordUsage: (row) => recordAuditUsage({ orgId, appId, scanId, ...row }),
     recordAudit: (action, metadata) => recordAudit({ orgId, actorId: null, action, metadata: { scan_id: scanId, app_id: appId, ...metadata } }),
     finishScan: (status, error) => finishScan({ orgId, scanId, status, ...(error ? { error } : {}) }),
+    // Only when the founder switched live checks on. Off: the scan keeps its default live status, "skipped".
+    runLive: async (timeMs) => {
+      const app = await loadLiveApp({ orgId, appId });
+      if (!app?.liveChecksEnabled) return;
+      if (timeMs <= 0) return setLiveDetails({ orgId, scanId, status: "failed", message: "The audit had no time left for live checks. Run it again.", ms: 0 });
+      await proveFindings({ orgId, appId, scanId, timeMs });
+    },
+    liveFailed: (ms) => setLiveDetails({ orgId, scanId, status: "failed", message: "Live checks didn't finish this time. Your code results are complete.", ms }),
     now: () => Date.now(),
   };
   return deps;

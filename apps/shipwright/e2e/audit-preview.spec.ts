@@ -22,7 +22,7 @@ test("a finished audit shows the score, the counts and the findings from worst t
   await expect(page.getByText("Audit of commit")).toBeVisible();
   await expect(page.getByRole("region", { name: "Production score" })).toContainText("54");
   const groups = await page.getByRole("heading", { level: 3 }).filter({ hasText: /^(Critical|High|Medium|Low) \(/ }).allTextContents();
-  expect(groups).toEqual(["Critical (2)", "High (2)", "Medium (1)", "Low (1)"]);
+  expect(groups).toEqual(["Critical (3)", "High (2)", "Medium (1)", "Low (1)"]);
 });
 
 test("a low-confidence AI finding says it needs a live check; the quote stays plain text", async ({ page }) => {
@@ -109,4 +109,32 @@ test("Ask an expert works on a phone-sized screen without sideways scrolling", a
   const box = await dialog.boundingBox();
   expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
   expect((box?.x ?? 0) + (box?.width ?? 9999)).toBeLessThanOrEqual(360);
+});
+
+test("each of the 4 proof badges, the live-only label, how we proved it, and Re-check", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/design/audit?state=finished");
+  for (const badge of ["Proven live", "Not reproduced", "Couldn't check", "Code evidence only"]) await expect(page.getByText(badge, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Found in your live database", { exact: true })).toBeVisible();
+  await expect(page.getByText("Live checks: ran · 2 proven")).toBeVisible();
+
+  const line = page.getByText("A stranger with your public key can count 4 rows of notes.");
+  await expect(line).toBeHidden();
+  // The same card's "How we proved it" (every checked card has one).
+  await page.locator("details").filter({ hasText: "4 rows of notes" }).getByText("How we proved it").click();
+  await expect(line).toBeVisible();
+
+  await page.getByRole("button", { name: "Re-check finding: Anyone can read every note" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Try again in a minute" })).toBeVisible();
+});
+
+test("members see the badges but no Re-check; with live checks off the header says so and links to the settings", async ({ page }) => {
+  await page.goto("/design/audit?state=member");
+  await expect(page.getByText("Proven live", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Re-check/ })).toHaveCount(0);
+
+  await page.goto("/design/audit?state=live-off");
+  await expect(page.getByText("Live checks: off")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Set them up" })).toHaveAttribute("href", /\/settings$/);
+  await expect(page.getByRole("button", { name: /^Re-check/ })).toHaveCount(0);
 });

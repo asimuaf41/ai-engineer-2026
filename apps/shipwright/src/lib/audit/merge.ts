@@ -4,7 +4,12 @@ import type { Finding } from "./schema.ts";
 
 export const AUDIT_CONCURRENCY = 4; // agents running at the same moment
 export const AUDIT_BUDGET_USD = 2.5; // no new agent starts once the audit has cost more than this
-export const AUDIT_ABORT_MS = 280_000; // the page may run for 300 s: stop everything at 280 and keep 20 s to save and finish
+// The page may run for 300 s. The AI reviewers stop at 220 s, the live checks (Day 17) get up to 60 s after that, and everything
+// before the last step ends by 280 s, which keeps 20 s to finish the scan.
+export const AUDIT_ABORT_MS = 220_000;
+export const LIVE_STEP_MS = 60_000;
+export const AUDIT_LIVE_END_MS = 280_000;
+export const LIVE_GRACE_MS = 5_000; // the live step limits itself; past this extra wait the audit stops waiting for it
 
 const SEVERITY_RANK: Record<Finding["severity"], number> = { critical: 4, high: 3, medium: 2, low: 1 };
 const CONFIDENCE_RANK: Record<Finding["confidence"], number> = { high: 3, medium: 2, low: 1 };

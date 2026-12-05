@@ -32,6 +32,11 @@ export const env = createEnv({
     DEV_INDEX_MAX_CHUNKS: z.coerce.number().int().min(0).default(0),
     // Which Claude model the audit agents use: haiku (default, cheap, for building and testing), sonnet or opus. Day 22 picks one with evals.
     SHIPWRIGHT_AUDIT_MODEL: z.enum(["haiku", "sonnet", "opus"]).optional(),
+    // Day 17 sandbox (development only; ignored in production). A local copy of Vibe Notes with fake data, for the live checks.
+    SHIPWRIGHT_SANDBOX_APP_ID: z.uuid().optional(),
+    SHIPWRIGHT_SANDBOX_SUPABASE_URL: z.url().optional(),
+    SHIPWRIGHT_SANDBOX_DB_URL: z.string().startsWith("postgres").optional(),
+    SHIPWRIGHT_SANDBOX_SITE_URL: z.url().optional(),
     // Set by Vercel (the production domain without "https://"). lib/site.ts uses it when NEXT_PUBLIC_APP_URL is unset.
     VERCEL_PROJECT_PRODUCTION_URL: z.string().optional(),
   },
@@ -53,6 +58,10 @@ export const env = createEnv({
     EMBEDDING_MAX_REQUESTS_PER_MINUTE: process.env.EMBEDDING_MAX_REQUESTS_PER_MINUTE,
     DEV_INDEX_MAX_CHUNKS: process.env.DEV_INDEX_MAX_CHUNKS,
     SHIPWRIGHT_AUDIT_MODEL: process.env.SHIPWRIGHT_AUDIT_MODEL,
+    SHIPWRIGHT_SANDBOX_APP_ID: process.env.SHIPWRIGHT_SANDBOX_APP_ID,
+    SHIPWRIGHT_SANDBOX_SUPABASE_URL: process.env.SHIPWRIGHT_SANDBOX_SUPABASE_URL,
+    SHIPWRIGHT_SANDBOX_DB_URL: process.env.SHIPWRIGHT_SANDBOX_DB_URL,
+    SHIPWRIGHT_SANDBOX_SITE_URL: process.env.SHIPWRIGHT_SANDBOX_SITE_URL,
     VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   },
@@ -62,6 +71,9 @@ export const env = createEnv({
 
 // True when the audit agents can call Claude (a key is set). The key stays optional so builds pass without it. Server code only.
 export const isAuditAIConfigured = (): boolean => Boolean(env.ANTHROPIC_API_KEY);
+
+// Production builds and deployments. The sandbox settings above are ignored when this is true.
+export const isProduction = (): boolean => process.env.NODE_ENV === "production";
 
 // True when a Voyage key is set. Server code only (it reads a server variable).
 export const isEmbeddingConfigured = (): boolean => Boolean(env.VOYAGE_API_KEY);

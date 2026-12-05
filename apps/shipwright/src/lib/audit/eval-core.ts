@@ -39,7 +39,9 @@ export function parseAnswerKey(json: unknown): AnswerKey {
 }
 
 // A finding of the scan, as the eval needs it (the script reads it from the findings table).
-export type EvalFinding = { ruleId: string; area: string; severity: string; detector: "rule" | "agent"; path: string | null; line: number | null; title: string };
+// "live" = found only by a live check (Day 17): it counts like any finding, but the answer key only expects "rule" or "agent".
+export type EvalDetector = "rule" | "agent" | "live";
+export type EvalFinding = { ruleId: string; area: string; severity: string; detector: EvalDetector; path: string | null; line: number | null; title: string };
 
 export type EvalAgentRun = {
   agent: string;
@@ -61,7 +63,7 @@ export type Row = {
   expectedDetector: "rule" | "agent";
   expectedSeverity: string;
   result: "found" | "area" | "missed"; // area = right file and area, different rule id ("half right")
-  by: "rule" | "agent" | null; // who actually reported it
+  by: EvalDetector | null; // who actually reported it
   oursSeverity: string | null;
   areaRuleId: string | null; // the rule id that was reported instead
 };

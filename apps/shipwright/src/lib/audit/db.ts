@@ -10,6 +10,7 @@ import type { Area } from "@/lib/audit/catalog";
 import { AUDIT_CHUNK_KINDS } from "@/lib/audit/kinds";
 import type { Finding } from "@/lib/audit/schema";
 import type { CodeFileRow } from "@/lib/code-index/db";
+import { liveFindingRow } from "@/lib/live/live-finding";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const FINDINGS_PER_CALL = 100; // the database function accepts at most 200
@@ -178,6 +179,49 @@ export async function recordAuditUsage(input: { orgId: string; appId: string; sc
   if (error) fail("record usage", error);
 }
 
+// ───────────── Live proof (Day 17) ─────────────
+
+export type ProofResult = "proven" | "not_reproduced" | "inconclusive";
+export type ProofKind = "http_probe" | "sql_probe" | "playwright";
+export type FindingStatusAfterProof = "open" | "proven" | "fixing" | "fixed" | "dismissed";
+
+const FINDING_STATUSES: readonly FindingStatusAfterProof[] = ["open", "proven", "fixing", "fixed", "dismissed"];
+
+// Saves (or replaces) the result of ONE live check for ONE finding and returns the finding's status afterwards. The database moves the
+// status itself: proven turns "open" into "proven"; "not_reproduced" goes back to "open" only when no other check still proves it; a
+// dismissed finding stays dismissed. `data` is a small summary (names, counts, status codes), never row values or keys; the database
+// refuses more than 8 KB.
+export async function saveProof(input: {
+  orgId: string;
+  findingId: string;
+  checkId: string; // lower-case letters and underscores, for example "anon_read"
+  kind: ProofKind;
+  result: ProofResult;
+  summary: string; // one plain sentence for the founder; the database keeps the first 500 characters
+  data?: Record<string, unknown>;
+}): Promise<FindingStatusAfterProof> {
+  const { data, error } = await server().rpc("save_proof", {
+    p_org_id: input.orgId,
+    p_finding_id: input.findingId,
+    p_check_id: input.checkId,
+    p_kind: input.kind,
+    p_result: input.result,
+    p_summary: input.summary,
+    p_data: toJson(input.data ?? {}),
+  });
+  if (error) fail("save proof", error);
+  const status = FINDING_STATUSES.find((value) => value === data);
+  if (!status) throw new AuditDbError("save proof", "unknown_status");
+  return status;
+}
+
+// Did live checks run for this scan ("skipped", "ran" or "failed"), why, and how long did they take? `message` is one plain sentence
+// from our own code. Only changes a scan of this organization.
+export async function setLiveDetails(input: { orgId: string; scanId: string; status: "skipped" | "ran" | "failed"; message: string | null; ms: number }): Promise<void> {
+  const { error } = await server().rpc("set_live_details", { p_org_id: input.orgId, p_scan_id: input.scanId, p_status: input.status, p_message: input.message ?? "", p_ms: Math.round(input.ms) });
+  if (error) fail("set live status", error);
+}
+
 // The code map and the chunks of the kinds the agents read, from one index of this app. Reads page by page (the API returns
 // at most 1,000 rows at a time). Chunks are ordered by path, then start line.
 export async function loadAuditInputs(input: { orgId: string; appId: string; indexId: string }): Promise<AuditInputs> {
@@ -286,4 +330,93 @@ export async function readLines(input: {
   }
   const lines = [...byNumber.entries()].sort((a, b) => a[0] - b[0]).map(([n, text]) => ({ n, text }));
   return { lines, total };
+}
+
+// ───────────── What the live checks read and write (Day 17) ─────────────
+
+export type LiveAppRow = {
+  id: string;
+  orgId: string;
+  supabaseProjectRef: string | null;
+  publishableKey: string | null;
+  liveChecksEnabled: boolean;
+  productionUrl: string | null;
+  siteVerifiedAt: string | null;
+  siteVerifyToken: string;
+};
+
+export async function loadLiveApp(input: { orgId: string; appId: string }): Promise<LiveAppRow | null> {
+  const { data, error } = await db()
+    .from("apps")
+    .select("id, org_id, supabase_project_ref, supabase_publishable_key, live_checks_enabled, production_url, site_verified_at, site_verify_token")
+    .eq("org_id", input.orgId)
+    .eq("id", input.appId)
+    .maybeSingle();
+  if (error) fail("read app", error);
+  if (!data) return null;
+  return {
+    id: data.id,
+    orgId: data.org_id,
+    supabaseProjectRef: data.supabase_project_ref,
+    publishableKey: data.supabase_publishable_key,
+    liveChecksEnabled: data.live_checks_enabled,
+    productionUrl: data.production_url,
+    siteVerifiedAt: data.site_verified_at,
+    siteVerifyToken: data.site_verify_token,
+  };
+}
+
+// Marks the site verified ONLY if its address is still the one that was checked (it may have been changed during the check).
+// Only the server can set this column (a database trigger undoes it for browsers). false = nothing matched.
+export async function markSiteVerified(input: { orgId: string; appId: string; checkedUrl: string }): Promise<boolean> {
+  const { data, error } = await db()
+    .from("apps")
+    .update({ site_verified_at: new Date().toISOString() })
+    .eq("org_id", input.orgId)
+    .eq("id", input.appId)
+    .eq("production_url", input.checkedUrl)
+    .select("id");
+  if (error) fail("mark site verified", error);
+  return data.length === 1;
+}
+
+// Every finding of the app (any status: a dismissed one still "names" its table).
+export async function findingsForProof(input: { orgId: string; appId: string }): Promise<{ id: string; ruleId: string; symbol: string | null; status: string; detector: string }[]> {
+  const rows: { id: string; ruleId: string; symbol: string | null; status: string; detector: string }[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await db()
+      .from("findings")
+      .select("id, rule_id, symbol, status, detector")
+      .eq("org_id", input.orgId)
+      .eq("app_id", input.appId)
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) fail("read findings", error);
+    rows.push(...data.map((row) => ({ id: row.id, ruleId: row.rule_id, symbol: row.symbol, status: row.status, detector: row.detector })));
+    if (data.length < PAGE_SIZE) return rows;
+  }
+}
+
+export async function isScanRunning(input: { orgId: string; appId: string; scanId: string }): Promise<boolean> {
+  const { data, error } = await db().from("scans").select("id").eq("org_id", input.orgId).eq("app_id", input.appId).eq("id", input.scanId).eq("status", "running").maybeSingle();
+  if (error) fail("read scan", error);
+  return data !== null;
+}
+
+// A table that is open in the live database and that no code names. Saved like any finding (same fingerprint = same row), with detector
+// "live" and no file. Only works while the scan is running (server.save_findings checks that). Returns the finding id.
+export async function createLiveFinding(input: { orgId: string; appId: string; scanId: string; table: string }): Promise<string> {
+  const finding = liveFindingRow(input.table);
+  const { error } = await server().rpc("save_findings", { p_org_id: input.orgId, p_app_id: input.appId, p_scan_id: input.scanId, p_findings: toJson([finding]) });
+  if (error) fail("save live finding", error);
+  const saved = await db().from("findings").select("id").eq("org_id", input.orgId).eq("app_id", input.appId).eq("fingerprint", finding.fingerprint).single();
+  if (saved.error) fail("read live finding", saved.error);
+  return saved.data.id;
+}
+
+// One finding of THIS workspace, for "Re-check". Another workspace's id finds nothing.
+export async function loadFindingForRecheck(input: { orgId: string; findingId: string }): Promise<{ appId: string; ruleId: string; symbol: string | null; status: string } | null> {
+  const { data, error } = await db().from("findings").select("app_id, rule_id, symbol, status").eq("org_id", input.orgId).eq("id", input.findingId).maybeSingle();
+  if (error) fail("read finding", error);
+  return data ? { appId: data.app_id, ruleId: data.rule_id, symbol: data.symbol, status: data.status } : null;
 }

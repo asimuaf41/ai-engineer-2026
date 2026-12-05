@@ -15,9 +15,13 @@ const finished: AuditScanInfo = {
   commitSha: SHA,
   startedAt: "2026-12-01T09:00:10Z",
   finishedAt: "2026-12-01T09:03:40Z",
+  liveStatus: "ran",
+  liveMessage: null,
 };
 
-const running: AuditScanInfo = { ...finished, status: "running", score: null, finishedAt: null };
+const running: AuditScanInfo = { ...finished, status: "running", score: null, finishedAt: null, liveStatus: "skipped" };
+
+const checked = (checkId: string, result: "proven" | "not_reproduced" | "inconclusive", summary: string) => ({ checkId, result, summary, checkedAt: "2026-12-01T09:03:30Z" });
 
 const agent = (name: AuditAgentRow["agent"], status: AuditAgentRow["status"], findingsCount = 0, error: string | null = null): AuditAgentRow => ({ agent: name, status, findingsCount, error });
 const allDone: AuditAgentRow[] = [agent("security", "succeeded", 3), agent("rls", "succeeded", 2), agent("performance", "succeeded", 1), agent("ai_cost", "succeeded", 1), agent("supabase_config", "succeeded", 1)];
@@ -31,6 +35,8 @@ const base: Omit<AuditFindingRow, "id" | "ruleId" | "area" | "severity" | "title
   line: null,
   endLine: null,
   quote: null,
+  liveChecks: [],
+  canRecheck: false,
 };
 
 export const FINDINGS: AuditFindingRow[] = [
@@ -41,6 +47,9 @@ export const FINDINGS: AuditFindingRow[] = [
     area: "rls",
     severity: "critical",
     title: "Anyone can read every note",
+    status: "proven",
+    canRecheck: true,
+    liveChecks: [checked("rls_off", "proven", "A stranger with your public key can count 4 rows of notes.")],
     summary: "The notes table has no row level security, so anyone who has your public key can read or change every user's notes.",
     fixHint: "Turn on row level security for the notes table and add a policy that only lets the owner of a row read it.",
     filePath: "supabase/migrations/20260101_notes.sql",
@@ -71,6 +80,8 @@ export const FINDINGS: AuditFindingRow[] = [
     area: "security",
     severity: "high",
     title: "Signed-in users can open other people's invoices",
+    canRecheck: true,
+    liveChecks: [checked("anon_execute", "inconclusive", "This finding isn't about a database function we can find, so a live check can't settle it.")],
     summary: "The invoice route trusts the id in the address and never checks that the invoice belongs to the person asking.",
     fixHint: "Add .eq('user_id', user.id) to the query, or rely on a row level security policy.",
     detector: "agent",
@@ -103,6 +114,8 @@ export const FINDINGS: AuditFindingRow[] = [
     area: "performance",
     severity: "medium",
     title: "Looking up notes by user will get slow",
+    canRecheck: true,
+    liveChecks: [checked("fk_index", "not_reproduced", "notes.user_id is not an unindexed foreign key in your live database.")],
     summary: "notes.user_id has no index, so every lookup by user scans the whole table as it grows.",
     fixHint: "Create an index on notes (user_id).",
     filePath: "supabase/migrations/20260101_notes.sql",
@@ -124,6 +137,19 @@ export const FINDINGS: AuditFindingRow[] = [
     endLine: 5,
     quote: "const result = await generateText({ model, prompt: text });",
   },
+  {
+    ...base,
+    id: "f7",
+    ruleId: "rls.disabled",
+    area: "rls",
+    severity: "critical",
+    title: "Anyone can read the invoices table",
+    summary: "This table is in your live database but not in your code, and it has no row level security.",
+    detector: "live",
+    status: "proven",
+    canRecheck: true,
+    liveChecks: [checked("rls_off", "proven", "A stranger with your public key can count 1 row of invoices.")],
+  },
 ];
 
 const dismissedTwo: AuditFindingRow[] = [
@@ -139,6 +165,7 @@ const page = (over: Partial<AuditPageData>): AuditPageData => ({
   repoFullName: "acme-labs/notes-app",
   canManage: true,
   hasReadyIndex: true,
+  liveEnabled: true,
   scan: finished,
   agents: allDone,
   findings: FINDINGS,
@@ -159,6 +186,8 @@ export const AUDIT_FIXTURES = {
   stopped: page({ scan: { ...running, stopped: true, canRunAgain: false }, agents: [agent("security", "succeeded", 3), agent("rls", "running"), agent("performance", "queued"), agent("ai_cost", "queued"), agent("supabase_config", "queued")], findings: FINDINGS.filter((f) => f.detector === "rule") }),
   empty: page({ scan: null, agents: [], findings: [] }),
   "no-index": page({ scan: null, agents: [], findings: [], hasReadyIndex: false }),
+  "live-off": page({ liveEnabled: false, scan: { ...finished, liveStatus: "skipped" } }),
+  "live-failed": page({ scan: { ...finished, liveStatus: "failed", liveMessage: "Reconnect Supabase to run live checks" } }),
   member: page({ canManage: false }),
   "member-empty": page({ canManage: false, scan: null, agents: [], findings: [] }),
 } satisfies Record<string, AuditPageData>;

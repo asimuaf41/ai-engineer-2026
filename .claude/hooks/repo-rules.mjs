@@ -424,6 +424,32 @@ if (SHIPWRIGHT_SRC_FILE.test(relative)) {
   }
 }
 
+// Rule 17: Live checks (Day 17) only look at a founder's database and site: no writes, one POST (the read-only SQL endpoint), no reading rows.
+// Comments and test files are ignored. createHash().update() is hashing, not a write.
+const LIVE_FILE = /^apps\/shipwright\/src\/lib\/live\/.+\.tsx?$/;
+const LIVE_SQL_HOME = "apps/shipwright/src/lib/live/sql-hosted.ts";
+const HASH_UPDATE = /\bcreateHash\([^()]*\)\s*\.update\(/g;
+const LIVE_WRITE_CALL = /\.(?:rpc|insert|update|delete|upsert)\s*(?:<[^()]*>)?\(/;
+const httpMethod = (verbs) => new RegExp(`\\bmethod["']?\\s*:\\s*["'\`](?:${verbs})["'\`]`, "gi");
+const SQL_ENDPOINT = /\/database\/query[^"'`\s]*/g;
+
+if (LIVE_FILE.test(relative) && !AUDIT_TEST_FILE.test(relative)) {
+  const code = stripComments(text);
+  if (LIVE_WRITE_CALL.test(code.replace(HASH_UPDATE, "hash(")) || httpMethod("PUT|PATCH|DELETE").test(code)) {
+    problems.push("Live checks are read-only (Day 17).");
+  }
+  const posts = [...code.matchAll(httpMethod("POST"))].length;
+  const endpoints = [...code.matchAll(SQL_ENDPOINT)].map((match) => match[0]);
+  const readOnly = endpoints.filter((url) => url.endsWith("/read-only")).length;
+  // Each POST needs its own read-only address, and only in the one file that talks to that endpoint.
+  if (readOnly < endpoints.length || (posts > 0 && (relative !== LIVE_SQL_HOME || posts > readOnly))) {
+    problems.push("Only the read-only SQL endpoint.");
+  }
+  if (httpMethod("GET").test(code) && code.includes("/rest/v1")) {
+    problems.push("Count, don't read: use HEAD with Prefer: count=exact.");
+  }
+}
+
 if (SHARED_FILE.test(relative)) {
   const sharedDir = path.posix.dirname(relative);
   const staysInside = (spec) =>

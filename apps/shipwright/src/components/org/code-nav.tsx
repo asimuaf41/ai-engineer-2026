@@ -16,9 +16,9 @@ export type NavApp = { id: string; repoFullName: string };
 
 const LINK = "flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50";
 
-const LABEL = { code: "Code", audit: "Audit" } as const;
+const LABEL = { code: "Code", audit: "Audit", settings: "Settings" } as const;
 
-export function CodeNav({ slug, apps, section = "code" }: { slug: string; apps: NavApp[]; section?: "code" | "audit" }) {
+export function CodeNav({ slug, apps, section = "code" }: { slug: string; apps: NavApp[]; section?: "code" | "audit" | "settings" }) {
   const label = LABEL[section];
   const [only] = apps;
   if (!only) return null;
