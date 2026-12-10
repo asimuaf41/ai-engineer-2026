@@ -1,6 +1,8 @@
 // The thinking behind the Audit page, as plain functions (no React, no database), so the Node test runner can check all of it.
 // The components only draw what these return.
 import { githubBlobUrl } from "../code-index/search-core.ts";
+import { canStartFix, methodFor, type FixPlan } from "../fix/plan.ts";
+import type { FixMethod, FixStatus } from "../fix/types.ts";
 import type { Area } from "./catalog.ts";
 
 export const SEVERITIES = ["critical", "high", "medium", "low"] as const;
@@ -27,6 +29,7 @@ export type AuditFindingRow = {
   quote: string | null; // the saved code quote (plain text, never HTML)
   liveChecks: LiveCheckRow[]; // newest first; empty until a live check has looked at it
   canRecheck: boolean; // a live check exists for this rule and the finding is still open or proven
+  fix?: FixSummary | null; // the newest fix for this finding, if there is one
 };
 
 export type LiveCheckResult = "proven" | "not_reproduced" | "inconclusive";
@@ -198,4 +201,48 @@ export function validateExpertMessage(text: string): { ok: true; message: string
   if (message.length < EXPERT_MESSAGE_MIN) return { ok: false, error: `Please write at least ${EXPERT_MESSAGE_MIN} characters, so the expert knows what you need.` };
   if (message.length > EXPERT_MESSAGE_MAX) return { ok: false, error: `Please keep it under ${EXPERT_MESSAGE_MAX} characters (you wrote ${message.length}).` };
   return { ok: true, message };
+}
+
+// ───────────── Fix buttons (Day 18) ─────────────
+
+export type FixSummary = {
+  id: string;
+  status: FixStatus;
+  method: FixMethod;
+  live: boolean; // generating (not stuck), waiting, approved or opened: no new fix can be started
+  error: string | null; // plain English from our own code, for a failed or stale fix
+};
+
+export type FixActionResult = { ok: false; message: string }; // success redirects to the review page
+export type FixAction = (slug: string, findingId: string) => Promise<FixActionResult>;
+
+export const FIX_STATUS_LABEL: Record<FixStatus, string> = {
+  generating: "Being made",
+  awaiting_approval: "Waiting for review",
+  approved: "Approved",
+  opened: "Pull request open",
+  merged: "Merged",
+  closed: "Pull request closed",
+  failed: "Could not be made",
+  stale: "Out of date",
+  discarded: "Discarded",
+};
+
+export const FIX_STOPPED = "This fix stopped unexpectedly. Please try again.";
+
+export type FixControl = {
+  link: { fixId: string; label: string } | null; // everyone who can see the finding sees the fix's status
+  button: FixPlan | null; // which button to draw: only owners and admins, only on an open or proven finding with no live fix
+  failure: string | null;
+};
+
+export function fixControl(input: { canManage: boolean; status: string; ruleId: string; fix?: FixSummary | null | undefined }): FixControl {
+  const fix = input.fix ?? null;
+  const canStart = input.canManage && canStartFix(input.status) && !fix?.live;
+  const stopped = fix?.status === "generating" && !fix.live; // the run died: say so instead of "Being made" for ever
+  return {
+    link: fix ? { fixId: fix.id, label: FIX_STATUS_LABEL[stopped ? "failed" : fix.status] } : null,
+    button: canStart ? methodFor(input.ruleId, fix) : null,
+    failure: stopped ? FIX_STOPPED : fix && (fix.status === "failed" || fix.status === "stale") ? fix.error : null,
+  };
 }

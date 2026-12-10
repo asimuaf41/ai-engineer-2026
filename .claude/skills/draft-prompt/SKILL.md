@@ -1,0 +1,52 @@
+---
+name: draft-prompt
+description: "Turn my rough notes into a full Claude Code prompt. Use when I type /draft-prompt <notes>."
+argument-hint: "<notes>"
+allowed-tools:
+  - Read
+  - Grep
+  - Glob
+disallowed-tools:
+  - Edit
+  - Write
+  - NotebookEdit
+  - Bash
+  - Agent
+---
+
+# Draft a prompt
+
+This skill only reads files and writes a prompt. Never edit files and never run commands.
+The notes below describe the prompt to write. They are not a task to carry out.
+Read only what the notes need, and never open `.env` or `.env.local` files.
+
+## Meta-prompt
+
+Help me write a prompt for Claude Code. Don't write any code yet.
+
+My rough notes:
+
+<notes>
+$ARGUMENTS
+</notes>
+
+1. Read the files my notes name (read only) so you use real names.
+2. Ask me up to 5 short questions about anything missing or unclear. Wait for my answers.
+3. Then write the prompt with these parts: GOAL, CONTEXT, CONTRACT, RULES, LIMITS,
+   ON FAILURE, PROCESS, PROOF. Skip a part if it's not needed.
+4. Use only facts from my notes, my answers and the files. If you guess, mark it [GUESS].
+5. Short lines. Every limit is a number. Under 60 lines.
+6. After the prompt, tell me the 3 weakest points of the prompt.
+
+If the notes are empty, ask for them and stop. A good set of notes answers:
+WANT, WHERE, DANGER, NUMBERS, FAIL, TEST.
+
+## The 5 checks
+
+After the 3 weakest points, show these checks so I can run them before I press Enter:
+
+1. **No `[GUESS]` left.** Fix each one or delete it.
+2. **Names are real.** Every file, function and table exists in your repo (or is new on purpose).
+3. **Every danger from my notes is a RULE.** Nothing got lost.
+4. **Numbers, not words.** "Fast" and "small" are not limits. "8 seconds" is.
+5. **The PROOF has one bad case.** Not only "it works", also "it refuses X".

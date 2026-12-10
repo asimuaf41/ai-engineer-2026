@@ -27,3 +27,16 @@ export const auditProviderOptions = () => auditProviderOptionsFor(AUDIT_MODEL.ke
 
 // Dollars for one call on the chosen audit model. Pass the `usage` the AI SDK returns.
 export const costOf = (usage: UsageLike): number => costOfModel(AUDIT_MODEL, usage);
+
+// The model that writes fixes (Day 18). Same three choices and the same provider options as audits, picked on its own because a
+// fix may deserve a stronger model than a scan. Haiku while building.
+export const FIX_MODEL = AUDIT_MODELS[env.SHIPWRIGHT_FIX_MODEL ?? "haiku"];
+
+export function fixModel() {
+  const apiKey = env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set. Check isAuditAIConfigured() first.");
+  return createAuditModel({ apiKey, model: FIX_MODEL.key });
+}
+
+export const fixProviderOptions = () => auditProviderOptionsFor(FIX_MODEL.key);
+export const fixCostOf = (usage: UsageLike): number => costOfModel(FIX_MODEL, usage);

@@ -224,7 +224,8 @@ export async function setLiveDetails(input: { orgId: string; scanId: string; sta
 
 // The code map and the chunks of the kinds the agents read, from one index of this app. Reads page by page (the API returns
 // at most 1,000 rows at a time). Chunks are ordered by path, then start line.
-export async function loadAuditInputs(input: { orgId: string; appId: string; indexId: string }): Promise<AuditInputs> {
+// `chunkKinds` narrows which files' chunks are read (the fix code needs only the migrations); the code map (`files`) is always complete.
+export async function loadAuditInputs(input: { orgId: string; appId: string; indexId: string; chunkKinds?: readonly string[] }): Promise<AuditInputs> {
   const files: CodeFileRow[] = [];
   // One page past the cap, so we can tell "exactly MAX_FILES" from "more than MAX_FILES".
   for (let from = 0; from <= MAX_FILES; from += PAGE_SIZE) {
@@ -267,7 +268,7 @@ export async function loadAuditInputs(input: { orgId: string; appId: string; ind
       .eq("org_id", input.orgId)
       .eq("app_id", input.appId)
       .eq("index_id", input.indexId)
-      .in("code_files.kind", [...AUDIT_CHUNK_KINDS])
+      .in("code_files.kind", [...(input.chunkKinds ?? AUDIT_CHUNK_KINDS)])
       .order("path")
       .order("start_line")
       .order("id")

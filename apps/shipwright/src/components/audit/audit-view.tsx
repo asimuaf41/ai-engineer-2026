@@ -1,7 +1,5 @@
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
-import { Reveal } from "@repo/ui/motion/reveal";
-import { Stagger, StaggerItem } from "@repo/ui/motion/stagger";
 import { CircleAlertIcon, ClockIcon } from "lucide-react";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/code-index/auto-refresh";
@@ -12,7 +10,7 @@ import type { FormAction } from "@/components/connect/types";
 import { connectErrorFor } from "@/lib/connect/errors";
 import { formatUtc, shortSha } from "@/lib/code-index/view-data";
 import type { AuditPageData } from "@/lib/audit/view";
-import { AREA_LABEL, groupBySeverity, liveHeader, runButtonState, severityCounts, splitDismissed, type ExpertAction, type RecheckAction, type StatusAction } from "@/lib/audit/view-model";
+import { AREA_LABEL, groupBySeverity, liveHeader, runButtonState, severityCounts, splitDismissed, type ExpertAction, type FixAction, type RecheckAction, type StatusAction } from "@/lib/audit/view-model";
 import { AgentCards } from "./agent-cards";
 import { FindingCard } from "./finding-card";
 import { ScoreBlock } from "./score-block";
@@ -29,7 +27,7 @@ const WHAT_WE_CHECK = [
 
 // The whole Audit page, drawn from plain data (the real page reads it as the signed-in person; the design preview uses fake data).
 // Nothing in here fetches anything. Owners and admins get the Run button; every member can read and dismiss.
-export function AuditView({ data, errorValue, start, setStatus, askExpert, recheck }: { data: AuditPageData; errorValue?: unknown; start: FormAction; setStatus: StatusAction; askExpert: ExpertAction; recheck: RecheckAction }) {
+export function AuditView({ data, errorValue, start, setStatus, askExpert, recheck, makeFix }: { makeFix: FixAction; data: AuditPageData; errorValue?: unknown; start: FormAction; setStatus: StatusAction; askExpert: ExpertAction; recheck: RecheckAction }) {
   const { scan } = data;
   const active = scan !== null && (scan.status === "running" || scan.status === "queued") && !scan.stopped;
   const finished = scan !== null && scan.status === "succeeded";
@@ -42,7 +40,7 @@ export function AuditView({ data, errorValue, start, setStatus, askExpert, reche
   const codePage = `/o/${data.slug}/apps/${data.appId}/code`;
   const settingsPage = `/o/${data.slug}/apps/${data.appId}/settings`;
   const live = liveHeader({ enabled: data.liveEnabled, active, scan, provenCount: open.filter((finding) => finding.status === "proven").length });
-  const card = { slug: data.slug, repoFullName: data.repoFullName, setStatus, askExpert, recheck: data.canManage && data.liveEnabled ? recheck : null };
+  const card = { slug: data.slug, appId: data.appId, canManage: data.canManage, makeFix, repoFullName: data.repoFullName, setStatus, askExpert, recheck: data.canManage && data.liveEnabled ? recheck : null };
 
   const runForm = (label: string) => (
     <form action={start}>
@@ -195,19 +193,18 @@ export function AuditView({ data, errorValue, start, setStatus, askExpert, reche
                 {active ? "Nothing yet. Findings appear here as they are saved." : finished ? "No open findings. That is a good result." : "No findings were saved."}
               </p>
             ) : (
+              // No entrance animation here: it starts the cards invisible until JavaScript runs, and a long group could stay that way.
               groups.map((group) => (
-                <Reveal key={group.severity} className="flex flex-col gap-3">
+                <div key={group.severity} className="flex flex-col gap-3">
                   <h3 className="text-base font-semibold">
                     {SEVERITY_TITLE[group.severity]} ({group.findings.length})
                   </h3>
-                  <Stagger className="grid grid-cols-1 gap-3">
+                  <div className="grid grid-cols-1 gap-3">
                     {group.findings.map((finding) => (
-                      <StaggerItem key={finding.id}>
-                        <FindingCard finding={finding} commitSha={scan.commitSha} {...card} />
-                      </StaggerItem>
+                      <FindingCard key={finding.id} finding={finding} commitSha={scan.commitSha} {...card} />
                     ))}
-                  </Stagger>
-                </Reveal>
+                  </div>
+                </div>
               ))
             )}
             {dismissed.length > 0 ? (

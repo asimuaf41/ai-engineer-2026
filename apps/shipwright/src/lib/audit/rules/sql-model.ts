@@ -41,7 +41,7 @@ const publicTable = (raw: string): string | null => {
 };
 
 // Splits at commas that are not inside (), '' or "". Each piece keeps where it starts in `text`.
-function splitTopLevel(text: string): { text: string; start: number }[] {
+export function splitTopLevel(text: string): { text: string; start: number }[] {
   const pieces: { text: string; start: number }[] = [];
   let depth = 0;
   let from = 0;

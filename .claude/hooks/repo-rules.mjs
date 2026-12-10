@@ -450,6 +450,35 @@ if (LIVE_FILE.test(relative) && !AUDIT_TEST_FILE.test(relative)) {
   }
 }
 
+// Rule 18: Fix PRs (Day 18). The fix code only creates a shipwright/ branch and opens a PR: it never merges, forces or writes to another
+// branch, and a diff is customer code, so it is shown as text. Comments and test files are ignored (a test may name the calls it forbids).
+const FIX_LIB_FILE = /^apps\/shipwright\/src\/lib\/fix\/.+\.tsx?$/;
+const FIX_UI_FILE = /^apps\/shipwright\/src\/components\/fix\/.+\.tsx?$/;
+const FIX_FORBIDDEN_CALLS = [
+  /\bpulls\.merge\b/,
+  /\.merge\s*\(/,
+  /\bupdateRef\b/,
+  /\bdeleteRef\b/,
+  /\bforce[\"']?\s*:\s*true\b/,
+  /\bcreateOrUpdateFileContents\b/,
+  /\bgit\s+push\b/,
+  // Only an import or require: guard.ts holds the word inside a regex that REFUSES it, which is fine.
+  /\b(?:from|import|require)\s*\(?\s*["'](?:node:)?child_process["']/,
+];
+// "heads/" must be followed by shipwright/ or by a variable (${...}: the branch name is built and checked in branch.ts). "heads/main" is blocked.
+const FIX_OTHER_BRANCH = /(?<![\w-])heads\/(?!shipwright\/|\$\{)/;
+
+if (FIX_LIB_FILE.test(relative) && !AUDIT_TEST_FILE.test(relative)) {
+  const code = stripComments(text);
+  if (FIX_FORBIDDEN_CALLS.some((pattern) => pattern.test(code))) {
+    problems.push("Fix PRs only create a shipwright/ branch and a PR. Never merge, force or write to other branches (Day 18).");
+  }
+  if (FIX_OTHER_BRANCH.test(code)) problems.push("Only shipwright/fix-... branches.");
+}
+if (FIX_UI_FILE.test(relative) && !AUDIT_TEST_FILE.test(relative) && UNSAFE_HTML.test(stripComments(text))) {
+  problems.push("Diffs are customer code: render as text.");
+}
+
 if (SHARED_FILE.test(relative)) {
   const sharedDir = path.posix.dirname(relative);
   const staysInside = (spec) =>

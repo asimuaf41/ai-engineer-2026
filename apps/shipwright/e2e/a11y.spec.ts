@@ -66,6 +66,8 @@ const PAGES = [
   "/design/audit?state=no-index&error=index_first",
   // The app settings page (Live checks), in each of its states.
   ...["admin", "empty", "verified", "sandbox", "errors", "member", "loading"].map((state) => `/design/settings?state=${state}`),
+  // The fix review page, in each of its states.
+  ...["review", "member", "unreadable", "human-check", "generating", "public", "approved", "needs-permission", "failed", "ai-gave-up", "template-gave-up", "stale", "discarded", "opened", "merged", "closed", "loading"].map((state) => `/design/fix?state=${state}`),
 ];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 

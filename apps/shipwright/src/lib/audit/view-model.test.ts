@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { TEMPLATE_GAVE_UP } from "../fix/plan.ts";
 import { test } from "node:test";
 import {
+  fixControl,
   announceFinished,
   canChangeStatus,
   clampQuote,
@@ -240,4 +242,35 @@ test("the badge: a live-only finding never says 'code evidence only', it has no 
   assert.equal(proofState("open", [], "live"), "couldnt_check");
   assert.equal(proofState("open", rows("not_reproduced"), "live"), "not_reproduced");
   assert.equal(proofState("proven", rows("proven"), "live"), "proven");
+});
+
+const control = (over: Partial<Parameters<typeof fixControl>[0]> = {}) => fixControl({ canManage: true, status: "open", ruleId: "rls.disabled", fix: null, ...over });
+const fixOf = (status: "awaiting_approval" | "failed" | "stale" | "merged", live: boolean, error: string | null = null) => ({ id: "f1", status, method: "template" as const, live, error });
+
+test("the fix button follows the plan of the rule", () => {
+  assert.equal(control().button, "template");
+  assert.equal(control({ status: "proven" }).button, "template");
+  assert.equal(control({ ruleId: "secrets.committed" }).button, "manual");
+  assert.equal(control({ ruleId: "ai.no_rate_limit" }).button, "expert");
+  assert.equal(control({ ruleId: "something.else" }).button, "agent");
+});
+
+test("no fix button for a member, for a finding that is not open or proven, or while a fix is live", () => {
+  assert.equal(control({ canManage: false }).button, null);
+  for (const status of ["dismissed", "fixing", "fixed"]) assert.equal(control({ status }).button, null, status);
+  assert.equal(control({ fix: fixOf("awaiting_approval", true) }).button, null);
+});
+
+test("a template rule goes to the AI only after its template gave up", () => {
+  assert.equal(control({ fix: fixOf("failed", false, TEMPLATE_GAVE_UP) }).button, "agent");
+  assert.equal(control({ fix: fixOf("failed", false, "This took too long. Please try again.") }).button, "template");
+  assert.equal(control({ fix: { ...fixOf("failed", false), method: "agent" as const } }).button, "agent");
+});
+
+test("members see the fix status; a failed fix says why and can be tried again", () => {
+  assert.deepEqual(control({ canManage: false, fix: fixOf("awaiting_approval", true) }).link, { fixId: "f1", label: "Waiting for review" });
+  const failed = control({ fix: fixOf("failed", false, "We couldn't read your code. Try again.") });
+  assert.equal(failed.button, "template");
+  assert.equal(failed.failure, "We couldn't read your code. Try again.");
+  assert.equal(control({ fix: fixOf("merged", false) }).failure, null);
 });

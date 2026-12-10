@@ -9,7 +9,7 @@ import { EXPERT_MESSAGE_MAX, EXPERT_MESSAGE_MIN, validateExpertMessage, type Exp
 
 // "Ask an expert" on one finding: a small form in a dialog. The server checks who you are and that the finding is yours again;
 // this only asks, and says what went wrong in plain words. The message stays in the box if sending fails, so nothing typed is lost.
-export function AskExpertButton({ slug, findingId, title, action }: { slug: string; findingId: string; title: string; action: ExpertAction }) {
+export function AskExpertButton({ slug, findingId, title, action, primary = false }: { slug: string; findingId: string; title: string; action: ExpertAction; primary?: boolean }) {
   const fieldId = useId();
   const hintId = useId();
   const [open, setOpen] = useState(false);
@@ -49,7 +49,7 @@ export function AskExpertButton({ slug, findingId, title, action }: { slug: stri
   return (
     <Dialog open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
       <DialogTrigger asChild>
-        <Button type="button" size="sm" variant="ghost" aria-label={`Ask an expert about: ${title}`}>
+        <Button type="button" size="sm" variant={primary ? "default" : "ghost"} aria-label={`Ask an expert about: ${title}`}>
           Ask an expert
         </Button>
       </DialogTrigger>

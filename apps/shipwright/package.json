@@ -16,8 +16,10 @@
     "try:agent": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/try-agent.ts",
     "try:audit": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/try-audit.ts",
     "try:bundle": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/try-bundle.ts",
+    "try:fix": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/try-fix.ts",
     "try:live": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/try-live.ts",
     "eval:audit": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/eval-audit.ts",
+    "eval:fix": "tsx --conditions=react-server --import ./scripts/octokit-require-hook.mjs --env-file-if-exists=.env.local scripts/eval-fix.ts",
     "eval:search": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/eval-code-search.ts",
     "check:github": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/check-github-app.ts"
   },
@@ -32,6 +34,7 @@
     "@tanstack/react-table": "catalog:",
     "@upstash/redis": "1.41.0",
     "ai": "catalog:",
+    "diff": "9.0.0",
     "geist": "^1.8.1",
     "lucide-react": "catalog:",
     "motion": "catalog:",

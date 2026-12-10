@@ -1,10 +1,12 @@
 // What the audit page shows, read as the signed-in person (the database rules decide what they may see). The code itself is never
 // read here: only the scan, the agents' status, and the findings with the short quote saved as their evidence.
 import type { createClient } from "@/lib/supabase/server";
+import { canStartFix, isLiveFix, patchCovers, sharesOnePatch } from "../fix/plan";
+import type { FixMethod, FixStatus } from "../fix/types";
 import { hasLiveCheck } from "../live/checks";
 import { AREAS } from "./catalog";
 import { canRunAgain, isStopped } from "./stale";
-import { SEVERITIES, quoteFromEvidence, stripInvisible, type AgentStatus, type AuditFindingRow, type Confidence, type Detector, type FindingStatus, type LiveCheckResult, type LiveStatus } from "./view-model";
+import { SEVERITIES, quoteFromEvidence, stripInvisible, type AgentStatus, type AuditFindingRow, type Confidence, type Detector, type FindingStatus, type FixSummary, type LiveCheckResult, type LiveStatus } from "./view-model";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -71,6 +73,25 @@ export async function loadAuditPage(args: { db: Db; slug: string; orgId: string;
     .limit(MAX_FINDINGS);
   if (findingsResult.error) throw new Error(`Could not read the findings (code ${findingsResult.error.code}).`);
 
+  // The newest fixes of this app. Only the columns members may read (cost, tokens and the model stay on the server).
+  const fixesResult = await db
+    .from("fix_prs")
+    .select("id, finding_id, status, method, error, created_at, diff, findings!inner(rule_id)")
+    .eq("org_id", orgId)
+    .eq("app_id", appId)
+    .order("created_at", { ascending: false })
+    .limit(MAX_FINDINGS);
+  if (fixesResult.error) throw new Error(`Could not read the fixes (code ${fixesResult.error.code}).`);
+  const clock = (args.now ?? new Date()).getTime();
+  const newestByFinding = new Map<string, FixSummary>();
+  const shared: { ruleId: string; diff: string | null; fix: FixSummary }[] = []; // live fixes that may cover other findings too (the index fix)
+  for (const row of fixesResult.data) {
+    const fix: FixSummary = { id: row.id, status: row.status as FixStatus, method: row.method as FixMethod, live: isLiveFix({ status: row.status, createdAt: row.created_at }, clock), error: row.error };
+    if (!newestByFinding.has(row.finding_id)) newestByFinding.set(row.finding_id, fix);
+    const rule = row.findings.rule_id;
+    if (fix.live && sharesOnePatch(rule)) shared.push({ ruleId: rule, diff: row.diff, fix });
+  }
+
   const scanRow = scanResult.data;
   let agents: AuditAgentRow[] = [];
   if (scanRow) {
@@ -112,6 +133,7 @@ export async function loadAuditPage(args: { db: Db; slug: string; orgId: string;
         quote: staticEvidence ? quoteFromEvidence(staticEvidence.data) : null,
         liveChecks,
         canRecheck: hasLiveCheck(row.rule_id, row.symbol) && (status === "open" || status === "proven"),
+        fix: (canStartFix(status) ? shared.find((item) => item.ruleId === row.rule_id && patchCovers(row.symbol, item.diff))?.fix : undefined) ?? newestByFinding.get(row.id) ?? null,
       },
     ];
   });
