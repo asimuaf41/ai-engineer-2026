@@ -1,4 +1,5 @@
-// Per-minute limits (Day 12): 30 code searches per signed-in person, and 1 live re-check per finding. Server only.
+// Short limits (Day 12): 30 code searches a minute per person, 1 live re-check a minute per finding, and 5 AI fixes an hour per app
+// (Day 18). Server only.
 // Counters live in Upstash Redis when it is configured (exact across all servers, same settings as the daily quota in quota.ts).
 // Without Redis we count in memory: fine for local dev, looser on Vercel (each server instance counts on its own).
 // If Redis is configured but fails, we do NOT let calls through unlimited (they cost money or touch a founder's project): we fall back
@@ -51,8 +52,8 @@ function getShared(): CounterStore | null {
   return shared;
 }
 
-async function allow(key: string, limit: number): Promise<WindowResult> {
-  const input = { key, limit, windowSeconds: 60, nowMs: Date.now() };
+async function allow(key: string, limit: number, windowSeconds = 60): Promise<WindowResult> {
+  const input = { key, limit, windowSeconds, nowMs: Date.now() };
   const redis = getShared();
   if (redis) {
     try {
@@ -68,3 +69,10 @@ export const allowSearch = (userId: string): Promise<WindowResult> => allow(`rl:
 
 // The windows are clock minutes: two clicks on either side of a minute boundary can both pass.
 export const allowRecheck = (findingId: string): Promise<WindowResult> => allow(`rl:recheck:${findingId}`, 1);
+
+export const AI_FIXES_PER_HOUR = 5;
+// Each AI fix costs us money (up to $0.40). Clock hours, like the other windows.
+export const allowAiFix = (appId: string): Promise<WindowResult> => allow(`rl:fix:${appId}`, AI_FIXES_PER_HOUR, 60 * 60);
+
+// "Refresh" on a pull request asks GitHub, so once every 10 seconds per fix is plenty.
+export const allowPrRefresh = (orgId: string, fixId: string): Promise<WindowResult> => allow(`rl:fixpr:${orgId}:${fixId}`, 1, 10);

@@ -5,6 +5,73 @@ Prompt templates for the repeated jobs in this repo. Only templates that exist a
 > TODO: templates 1-8 are not written yet. Template 9 below is drafted from the prompts we used in Day 15, and template 10 from the
 > audit prompts we wrote in Day 16 (`src/lib/audit/prompts/`); compare them with the course's Day 15 and Day 16 Part P before relying on them.
 
+## From rough notes to a prompt
+
+You bring the knowledge (what is dangerous, what "done" means). The AI brings the structure.
+
+```
+1. NOTES      6 rough bullets (want, where, danger, numbers, fail, test)
+2. DRAFT      /draft-prompt <notes> → answer its questions
+3. CHECK      the 5 checks below
+4. PRE-MORTEM /premortem → add the 2–3 best new RULES or PROOF lines   ← new
+5. RUN        paste into a NEW Claude Code session
+```
+
+Example of step 4, each failure with the line that stops it:
+
+```
+1. The fix EDITS the old migration file → it already ran on the live database,
+   so the fix never runs there.                    → RULE: only add a NEW migration file.
+2. The new file's timestamp is older than the newest migration →
+   `supabase db push` refuses it.                  → RULE: timestamp > newest migration.
+3. "Enable RLS" with no policy → nobody can read the table → the app shows empty pages.
+                                                   → RULE: enable RLS + an owner policy.
+4. An "update own row" policy on profiles → users can set their own plan = 'pro'.
+                                                   → RULE: profiles gets read-only policies.
+5. The AI's search text matches 2 places → the wrong place gets edited.
+                                                   → RULE: find text must match exactly once.
+```
+
+### The 6 note questions
+
+Answer each in a few words. Bad English is fine.
+
+```
+WANT:    what should work at the end?
+WHERE:   which files / functions / tables do I already have?
+DANGER:  what must never happen?
+NUMBERS: any limits? (time, size, count, cost)
+FAIL:    what if it fails?
+TEST:    how will I know it works?
+```
+
+### The meta-prompt
+
+`/draft-prompt <notes>` runs this for you. Copy it when you use another tool (it will not know your code, so add the file names).
+
+```
+Help me write a prompt for Claude Code. Don't write any code yet.
+
+My rough notes:
+<paste your notes>
+
+1. Read the files my notes name (read only) so you use real names.
+2. Ask me up to 5 short questions about anything missing or unclear. Wait for my answers.
+3. Then write the prompt with these parts: GOAL, CONTEXT, CONTRACT, RULES, LIMITS,
+   ON FAILURE, PROCESS, PROOF. Skip a part if it's not needed.
+4. Use only facts from my notes, my answers and the files. If you guess, mark it [GUESS].
+5. Short lines. Every limit is a number. Under 60 lines.
+6. After the prompt, tell me the 3 weakest points of the prompt.
+```
+
+### The 5 checks (before you press Enter)
+
+1. **No `[GUESS]` left.** Fix each one or delete it.
+2. **Names are real.** Every file, function and table exists in your repo (or is new on purpose).
+3. **Every danger from my notes is a RULE.** Nothing got lost.
+4. **Numbers, not words.** "Fast" and "small" are not limits. "8 seconds" is.
+5. **The PROOF has one bad case.** Not only "it works", also "it refuses X".
+
 ## 9. Advanced feature prompt
 
 For a feature that touches several files, needs a contract, and must be proven (a pipeline, an eval, a data feature).

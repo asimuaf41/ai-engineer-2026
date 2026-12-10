@@ -32,6 +32,8 @@ export const env = createEnv({
     DEV_INDEX_MAX_CHUNKS: z.coerce.number().int().min(0).default(0),
     // Which Claude model the audit agents use: haiku (default, cheap, for building and testing), sonnet or opus. Day 22 picks one with evals.
     SHIPWRIGHT_AUDIT_MODEL: z.enum(["haiku", "sonnet", "opus"]).optional(),
+    // Which Claude model writes AI fixes (Day 18). Its own setting, so fixes can use a stronger model than audits. Default haiku.
+    SHIPWRIGHT_FIX_MODEL: z.enum(["haiku", "sonnet", "opus"]).optional(),
     // Day 17 sandbox (development only; ignored in production). A local copy of Vibe Notes with fake data, for the live checks.
     SHIPWRIGHT_SANDBOX_APP_ID: z.uuid().optional(),
     SHIPWRIGHT_SANDBOX_SUPABASE_URL: z.url().optional(),
@@ -58,6 +60,7 @@ export const env = createEnv({
     EMBEDDING_MAX_REQUESTS_PER_MINUTE: process.env.EMBEDDING_MAX_REQUESTS_PER_MINUTE,
     DEV_INDEX_MAX_CHUNKS: process.env.DEV_INDEX_MAX_CHUNKS,
     SHIPWRIGHT_AUDIT_MODEL: process.env.SHIPWRIGHT_AUDIT_MODEL,
+    SHIPWRIGHT_FIX_MODEL: process.env.SHIPWRIGHT_FIX_MODEL,
     SHIPWRIGHT_SANDBOX_APP_ID: process.env.SHIPWRIGHT_SANDBOX_APP_ID,
     SHIPWRIGHT_SANDBOX_SUPABASE_URL: process.env.SHIPWRIGHT_SANDBOX_SUPABASE_URL,
     SHIPWRIGHT_SANDBOX_DB_URL: process.env.SHIPWRIGHT_SANDBOX_DB_URL,

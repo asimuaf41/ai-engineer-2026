@@ -8,6 +8,7 @@ import { ADMIN_ROLES, requireOrg } from "@/lib/orgs";
 import { createClient } from "@/lib/supabase/server";
 import { startAuditAction } from "./actions";
 import { askExpert } from "./expert-actions";
+import { makeFixAction } from "./fix-actions";
 import { recheckFinding } from "./recheck-actions";
 import { setFindingStatus } from "./status-actions";
 
@@ -42,5 +43,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     liveEnabled: app.data.live_checks_enabled,
   });
 
-  return <AuditView data={data} errorValue={query.error} start={startAuditAction} setStatus={setFindingStatus} askExpert={askExpert} recheck={recheckFinding} />;
+  return <AuditView data={data} errorValue={query.error} start={startAuditAction} setStatus={setFindingStatus} askExpert={askExpert} recheck={recheckFinding} makeFix={makeFixAction} />;
 }

@@ -32,6 +32,21 @@ export async function installationOctokit(installationId: number): Promise<Octok
   return getApp().getInstallationOctokit(installationId);
 }
 
+// A new token, not the cached one. A cached token keeps the permissions it was made with, so right after the person allows more it
+// would still be refused for up to an hour. The new token replaces the cached one, and the client from installationOctokit keeps
+// Octokit's retry for the first seconds, when GitHub may not know a brand-new token everywhere yet.
+export async function freshInstallationOctokit(installationId: number): Promise<Octokit> {
+  await getApp().octokit.auth({ type: "installation", installationId, refresh: true });
+  return installationOctokit(installationId);
+}
+
+// What the person allowed this installation to do, and the page where they can allow more.
+export async function installationInfo(installationId: number, signal?: AbortSignal): Promise<{ permissions: { contents?: string; pull_requests?: string }; settingsUrl: string | null }> {
+  const { data } = await getApp().octokit.request("GET /app/installations/{installation_id}", { installation_id: installationId, request: { signal } });
+  const url = typeof data.html_url === "string" && data.html_url.startsWith("https://github.com/") ? data.html_url : null;
+  return { permissions: { contents: data.permissions.contents, pull_requests: data.permissions.pull_requests }, settingsUrl: url };
+}
+
 export async function listInstallationRepos(installationId: number): Promise<InstallationRepo[]> {
   return listReposWith(await installationOctokit(installationId));
 }

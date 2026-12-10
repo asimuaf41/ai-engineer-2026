@@ -2,11 +2,13 @@ import { Badge } from "@repo/ui/components/badge";
 import { Card, CardAction, CardContent, CardFooter, CardHeader } from "@repo/ui/components/card";
 import { cn } from "@repo/ui/lib/utils";
 import { ExternalLinkIcon } from "lucide-react";
-import { clampQuote, findingLink, needsLiveCheck, originLabel, placeLabel, proofState, type AuditFindingRow, type ExpertAction, type RecheckAction, type Severity, type StatusAction } from "@/lib/audit/view-model";
+import Link from "next/link";
+import { clampQuote, findingLink, needsLiveCheck, originLabel, placeLabel, proofState, fixControl, type AuditFindingRow, type ExpertAction, type FixAction, type RecheckAction, type Severity, type StatusAction } from "@/lib/audit/view-model";
 import { formatUtc } from "@/lib/code-index/view-data";
 import { RelativeTime } from "@/components/code-index/relative-time";
 import { AskExpertButton } from "./ask-expert-button";
 import { FindingStatusButton } from "./finding-status-button";
+import { FixButton } from "./fix-button";
 import { ProofBadge } from "./proof-badge";
 import { RecheckButton } from "./recheck-button";
 
@@ -16,11 +18,12 @@ const STRIP: Record<Severity, string> = { critical: "before:bg-critical", high: 
 // One finding: what is wrong in plain words, how sure we are (the live proof), where, the exact code, how to fix it, and the buttons.
 // `recheck` is null for members and when live checks are off.
 // The quote is saved text from the founder's repository: it is only ever printed as text (React escapes it), never as HTML.
-export function FindingCard({ finding, slug, repoFullName, commitSha, setStatus, askExpert, recheck }: { finding: AuditFindingRow; slug: string; repoFullName: string; commitSha: string | null; setStatus: StatusAction; askExpert: ExpertAction; recheck: RecheckAction | null }) {
+export function FindingCard({ finding, slug, repoFullName, commitSha, setStatus, askExpert, recheck, makeFix, appId, canManage }: { appId: string; canManage: boolean; makeFix: FixAction; finding: AuditFindingRow; slug: string; repoFullName: string; commitSha: string | null; setStatus: StatusAction; askExpert: ExpertAction; recheck: RecheckAction | null }) {
   const dismissed = finding.status === "dismissed";
   const place = placeLabel(finding);
   const href = findingLink(repoFullName, commitSha, finding);
   const quote = finding.quote ? clampQuote(finding.quote) : null;
+  const fix = fixControl({ canManage, status: finding.status, ruleId: finding.ruleId, fix: finding.fix });
 
   return (
     <Card className={cn("relative h-full overflow-hidden before:absolute before:inset-y-0 before:left-0 before:w-1 before:content-['']", STRIP[finding.severity], dismissed && "opacity-90")}>
@@ -73,10 +76,20 @@ export function FindingCard({ finding, slug, repoFullName, commitSha, setStatus,
             <p className="mt-2 text-muted-foreground [overflow-wrap:anywhere]">{finding.fixHint}</p>
           </details>
         ) : null}
+        {fix.link ? (
+          <p className="text-sm">
+            Fix: {fix.link.label} ·{" "}
+            <Link href={`/o/${slug}/apps/${appId}/fixes/${fix.link.fixId}`} className="underline underline-offset-4">
+              View fix<span className="sr-only"> for: {finding.title}</span>
+            </Link>
+          </p>
+        ) : null}
+        {fix.failure ? <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{fix.failure}</p> : null}
       </CardContent>
-      <CardFooter className="mt-auto flex-wrap gap-2">
+      <CardFooter className="mt-auto flex-wrap items-start gap-2">
+        {fix.button && fix.button !== "expert" ? <FixButton plan={fix.button} slug={slug} findingId={finding.id} title={finding.title} action={makeFix} /> : null}
         {recheck && finding.canRecheck ? <RecheckButton slug={slug} findingId={finding.id} title={finding.title} action={recheck} /> : null}
-        <AskExpertButton slug={slug} findingId={finding.id} title={finding.title} action={askExpert} />
+        <AskExpertButton slug={slug} findingId={finding.id} title={finding.title} action={askExpert} primary={fix.button === "expert"} />
         <FindingStatusButton slug={slug} findingId={finding.id} title={finding.title} target={dismissed ? "open" : "dismissed"} action={setStatus} />
       </CardFooter>
     </Card>
