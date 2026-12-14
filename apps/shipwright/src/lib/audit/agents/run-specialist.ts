@@ -36,6 +36,18 @@ const dollarsOf = (usages: LanguageModelUsage[], costOf: RunOptions["costOf"]) =
 
 // An error that comes from the provider (including "no API key" and "gave up after retries"): the check could not be done.
 const isApiError = (error: unknown) => APICallError.isInstance(error) || RetryError.isInstance(error) || LoadAPIKeyError.isInstance(error);
+// "Too busy" or "try later" from the provider (rate limit 429, overloaded 529, a 5xx, a request timeout): trying again later can work.
+// A key problem (401/403), a bad request (400) or a refusal can't be fixed by waiting. `retryAfterS` is the provider's own hint, if any.
+export function transientFailure(error: unknown): { retryAfterS: number | null } | null {
+  const call = RetryError.isInstance(error) ? error.lastError : error;
+  if (!APICallError.isInstance(call)) return null;
+  const status = call.statusCode;
+  const transient = status === 408 || status === 409 || status === 429 || (status !== undefined && status >= 500) || (status === undefined && call.isRetryable);
+  if (!transient) return null;
+  const hint = Number(call.responseHeaders?.["retry-after"]);
+  return { retryAfterS: Number.isFinite(hint) && hint > 0 ? hint : null };
+}
+
 const isTimeoutOrAbort = (error: unknown) => error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
 
 export async function runSpecialist(config: SpecialistConfig, inputs: SpecialistInputs, options: RunOptions): Promise<AgentResult> {
@@ -111,6 +123,8 @@ export async function runSpecialist(config: SpecialistConfig, inputs: Specialist
     injectionNoticed: state.finish?.injectionNoticed ?? false,
     summary: state.finish?.summary ?? null,
     ...(failed ? { error: `The ${AREA_WORD[area]} check couldn't finish. Try again in a few minutes.` } : {}),
+    // Only when the provider was just busy (and the run was not cut short on purpose): the workflow may wait and try this agent again.
+    ...(failed && failure !== null && !timedOut && transientFailure(failure) ? { retryAfterS: transientFailure(failure)?.retryAfterS ?? null } : {}),
   };
 
   // One line per agent. Numbers and words only: never code, quotes or tool output.

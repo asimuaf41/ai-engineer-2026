@@ -4,9 +4,10 @@ import { CircleAlertIcon, ClockIcon, InfoIcon, TriangleAlertIcon } from "lucide-
 import Link from "next/link";
 import { AskExpertButton } from "@/components/audit/ask-expert-button";
 import { ProofBadge } from "@/components/audit/proof-badge";
-import { AutoRefresh } from "@/components/code-index/auto-refresh";
+import { RunProgress } from "@/components/runs/run-progress";
 import type { ExpertAction, FixAction } from "@/lib/audit/view-model";
-import { canDiscard, checkChips, methodLabel, type ApproveAction, type DiscardAction, type FixPageData, type OpenPrAction, type RefreshAction } from "@/lib/fix/view-model";
+import { MAKE_FIX_STEP_IDS, OPEN_PR_STEP_IDS, prJobState } from "@/lib/runs/progress";
+import { canDiscard, checkChips, methodLabel, type ApproveAction, type DiscardAction, type FixPageData, type OpenPrAction, type RefreshAction, type RetryStartAction } from "@/lib/fix/view-model";
 import { ApproveBox } from "./approve-box";
 import { CheckChips } from "./check-chips";
 import { DiffView } from "./diff-view";
@@ -25,10 +26,12 @@ const PR_TEXT = {
 
 // The whole review page, drawn from plain data (the real page reads it as the signed-in person; the design preview uses fake data).
 // Plain English first, code second. Nothing in here fetches anything.
-type Props = { data: FixPageData; discard: DiscardAction; makeFix: FixAction; askExpert: ExpertAction; approve: ApproveAction; openPr: OpenPrAction; refresh: RefreshAction };
+type Props = { data: FixPageData; discard: DiscardAction; makeFix: FixAction; askExpert: ExpertAction; approve: ApproveAction; retryStart: RetryStartAction; openPr: OpenPrAction; refresh: RefreshAction; preview?: boolean };
 
-export function FixReview({ data, discard, makeFix, askExpert, approve, openPr, refresh }: Props) {
+export function FixReview({ data, discard, makeFix, askExpert, approve, retryStart, openPr, refresh, preview = false }: Props) {
   const { status, canManage } = data;
+  // An approved fix: is the open-pr job going? Then the live card shows it. If it never started, or stopped, the person sees the box.
+  const prJob = status === "approved" && data.progress ? prJobState(data.progress.steps) : "none";
   const target = { slug: data.slug, appId: data.appId, fixId: data.fixId };
   const discardButton = !data.stopped && canDiscard(status, canManage) ? <DiscardButton slug={data.slug} appId={data.appId} fixId={data.fixId} action={discard} /> : null;
   const retry = (label: string) => (data.canRetry ? <RetryButton label={label} slug={data.slug} findingId={data.findingId} action={makeFix} /> : null);
@@ -49,13 +52,14 @@ export function FixReview({ data, discard, makeFix, askExpert, approve, openPr, 
 
       {status === "generating" ? (
         <>
-          <div role="status" className="flex items-start gap-2 text-sm text-muted-foreground">
-            <ClockIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
-            <div>
-              Making your fix… {data.method === "agent" ? "The AI is reading your code, which can take up to 2 minutes. " : ""}This page updates by itself.
-              <AutoRefresh everyMs={2000} stopAfterMs={200_000} />
+          {data.progress ? (
+            <RunProgress slug={data.slug} kind="fix" id={data.fixId} initial={data.progress} only={MAKE_FIX_STEP_IDS} title="Making your fix" preview={preview} />
+          ) : (
+            <div role="status" className="flex items-start gap-2 text-sm text-muted-foreground">
+              <ClockIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <div>Making your fix… {data.method === "agent" ? "The AI is reading your code, which can take up to 2 minutes. " : ""}</div>
             </div>
-          </div>
+          )}
           <FixBodySkeleton />
         </>
       ) : null}
@@ -97,7 +101,11 @@ export function FixReview({ data, discard, makeFix, askExpert, approve, openPr, 
         </Alert>
       ) : null}
 
-      {status === "approved" ? (
+      {status === "approved" && prJob === "running" && data.progress ? (
+        <RunProgress slug={data.slug} kind="fix" id={data.fixId} initial={data.progress} only={OPEN_PR_STEP_IDS} title="Opening your pull request" preview={preview} />
+      ) : null}
+
+      {status === "approved" && prJob !== "running" ? (
         <Alert variant="success">
           <InfoIcon aria-hidden />
           <AlertTitle>Approved. The pull request is not open yet.</AlertTitle>
@@ -161,8 +169,8 @@ export function FixReview({ data, discard, makeFix, askExpert, approve, openPr, 
             canManage ? (
               data.unreadable ? (
                 <div>{discardButton}</div>
-              ) : (
-                <ApproveBox status={status} target={target} patchSha256={data.patchSha256} repoPublic={data.repoPublic} approve={approve} openPr={openPr} discard={discardButton} />
+              ) : prJob === "running" ? null : (
+                <ApproveBox status={status} target={target} patchSha256={data.patchSha256} repoPublic={data.repoPublic} approve={approve} retryStart={retryStart} openPr={openPr} discard={discardButton} slug={data.slug} preview={preview} />
               )
             ) : status === "awaiting_approval" ? (
               <p role="status" className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">

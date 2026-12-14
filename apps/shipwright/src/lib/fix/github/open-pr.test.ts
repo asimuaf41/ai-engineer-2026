@@ -5,7 +5,7 @@ import test from "node:test";
 import { applyEdits, isApplyError } from "../apply.ts";
 import type { FixEdit } from "../types.ts";
 import { branchName, gitBlobSha } from "./branch.ts";
-import { openPrWith, PR_MESSAGES, refreshPrWith, type PrClient, type PrContext, type PrDeps, type PullData } from "./open-pr-core.ts";
+import { checkFreshWith, openPrWith, PR_MESSAGES, PrTimeoutError, refreshPrWith, type PrClient, type PrContext, type PrDeps, type PullData } from "./open-pr-core.ts";
 import { buildPrBody, PR_FOOTER, prTitle, commitMessage } from "./pr-body.ts";
 
 const PATH = "src/app/api/webhook/route.ts";
@@ -517,4 +517,75 @@ test("a database problem is not blamed on GitHub", async () => {
   const result = await openPrWith(deps(w, saved(), { load: async () => Promise.reject(broken) }));
   assert.deepEqual(result, { ok: false, message: PR_MESSAGES.database });
   assert.equal(w.writes.length, 0);
+});
+
+// ───────────── Day 19, part 4: the workflow's two ways in ─────────────
+
+test("rethrow: the workflow gets GitHub's own error (its status and headers), the button still gets a sentence", async () => {
+  const limited = Object.assign(failure(429), { response: { headers: { "retry-after": "42" } } });
+  const w = world();
+  const broken = (error: unknown) => deps(w, saved(), { client: async () => Promise.reject(error) });
+  await assert.rejects(openPrWith(broken(limited), { rethrow: true }), (error: unknown) => error === limited);
+  await assert.rejects(openPrWith(broken(failure(502)), { rethrow: true }), (error: unknown) => (error as { status?: number }).status === 502);
+  const sentence = await openPrWith(broken(failure(502)));
+  assert.equal(sentence.ok, false);
+  assert.equal(w.writes.length, 0);
+});
+
+test("rethrow: a fix that can never be opened is still failed and returned, not thrown", async () => {
+  const w = world();
+  pushToMain(w, { [PATH]: `// edited\n${BEFORE}` });
+  const db = saved();
+  assert.deepEqual(await openPrWith(deps(w, db), { rethrow: true }), { ok: false, message: PR_MESSAGES.stale });
+  assert.deepEqual(db.failed, [{ message: PR_MESSAGES.stale, status: "stale" }]);
+});
+
+test("rethrow: a missing permission is an answer, not an error (the fix stays approved)", async () => {
+  const w = world();
+  const db = saved();
+  const result = await openPrWith(deps(w, db, { installation: async () => ({ permissions: { contents: "read" }, settingsUrl: null }) }), { rethrow: true });
+  assert.equal(result.ok, false);
+  assert.equal(result.ok === false && result.needs, "permissions");
+  assert.deepEqual(db.failed, []);
+});
+
+test("rethrow: running out of time is a PrTimeoutError the workflow can retry", async () => {
+  const w = world();
+  const slow = deps(w, saved(), { load: () => new Promise(() => {}) });
+  await assert.rejects(openPrWith(slow, { rethrow: true, timeoutMs: 10 }), PrTimeoutError);
+});
+
+test("the stale check: fresh code passes and writes nothing", async () => {
+  const w = world();
+  pushToMain(w, { "README.md": "other file\n" }); // other files may change
+  assert.deepEqual(await checkFreshWith(deps(w, saved())), { ok: true });
+  assert.equal(w.writes.length, 0);
+});
+
+test("the stale check: a file the fix touches changed, so the fix is failed as stale before anything is written", async () => {
+  const w = world();
+  pushToMain(w, { [PATH]: `// edited\n${BEFORE}` });
+  const db = saved();
+  assert.deepEqual(await checkFreshWith(deps(w, db)), { ok: false, message: PR_MESSAGES.stale });
+  assert.deepEqual(db.failed, [{ message: PR_MESSAGES.stale, status: "stale" }]);
+  assert.equal(w.writes.length, 0);
+});
+
+test("the stale check: an open pull request needs none; a GitHub outage is thrown so the workflow retries", async () => {
+  const w = world();
+  const db = saved();
+  db.context = { ...db.context, fix: { ...db.context.fix, status: "opened", prUrl: "https://github.com/acme/notes/pull/1" } };
+  assert.deepEqual(await checkFreshWith(deps(w, db)), { ok: true });
+  await assert.rejects(checkFreshWith(deps(w, saved(), { client: async () => Promise.reject(failure(503)) })), (error: unknown) => (error as { status?: number }).status === 503);
+});
+
+test("the stale check: no connection to GitHub, or a missing permission, says so and leaves the fix approved", async () => {
+  const w = world();
+  const db = saved();
+  db.context = { ...db.context, installationId: null };
+  assert.deepEqual(await checkFreshWith(deps(w, db)), { ok: false, message: PR_MESSAGES.reconnect });
+  const denied = failure(403, "Resource not accessible by integration");
+  const other = saved();
+  assert.deepEqual(await checkFreshWith(deps(w, other, { client: async () => Promise.reject(denied) })), { ok: false, message: PR_MESSAGES.permissions });
+  assert.deepEqual([...db.failed, ...other.failed], []);
 });

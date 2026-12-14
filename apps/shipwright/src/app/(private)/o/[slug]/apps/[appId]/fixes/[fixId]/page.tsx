@@ -10,11 +10,9 @@ import { allowPrRefresh } from "@/lib/search-rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { askExpert } from "../../audit/expert-actions";
 import { makeFixAction } from "../../audit/fix-actions";
-import { approveAndOpenPr, discardFixAction, openPr, refreshFixPr } from "./actions";
+import { approveAndOpenPr, discardFixAction, openPr, refreshFixPr, retryStartPr } from "./actions";
 
 export const metadata: Metadata = { title: "Review a fix" };
-// "Try again" makes a new fix from this page, and an AI fix keeps running after the response (at most 150 seconds).
-export const maxDuration = 180;
 
 // Read as the signed-in person, so the database rules (RLS and column grants) decide what they may see.
 export default async function Page({ params }: { params: Promise<{ slug: string; appId: string; fixId: string }> }) {
@@ -36,5 +34,5 @@ export default async function Page({ params }: { params: Promise<{ slug: string;
     data = { ...data, repoPublic: await repoIsPublic({ orgId: org.id, appId }) };
   }
 
-  return <FixReview data={data} discard={discardFixAction} makeFix={makeFixAction} askExpert={askExpert} approve={approveAndOpenPr} openPr={openPr} refresh={refreshFixPr} />;
+  return <FixReview data={data} discard={discardFixAction} makeFix={makeFixAction} askExpert={askExpert} approve={approveAndOpenPr} retryStart={retryStartPr} openPr={openPr} refresh={refreshFixPr} />;
 }

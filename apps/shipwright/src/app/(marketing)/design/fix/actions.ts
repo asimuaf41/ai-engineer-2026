@@ -3,7 +3,8 @@
 // Harmless demo actions for the design preview. They never touch a database.
 import type { ExpertResult, FixActionResult } from "@/lib/audit/view-model";
 import type { OpenPrResult } from "@/lib/fix/github/open-pr-core";
-import type { DiscardResult, RefreshActionResult } from "@/lib/fix/view-model";
+import type { ApproveResult, DiscardResult, RefreshActionResult } from "@/lib/fix/view-model";
+import { START_FAILED } from "@/lib/fix/view-model";
 
 export async function demoDiscard(): Promise<DiscardResult> {
   return { ok: false, message: "This is a preview: nothing is discarded here." };
@@ -19,6 +20,15 @@ export async function demoAskExpert(): Promise<ExpertResult> {
 
 export async function demoOpenPr(): Promise<OpenPrResult> {
   return { ok: false, message: "This is a preview: nothing is approved or opened here." };
+}
+
+// "Approve" in the preview: the job could not be started, so the page shows the Retry button.
+export async function demoStartFailed(): Promise<ApproveResult> {
+  return { ok: false, needs: "start", message: START_FAILED };
+}
+
+export async function demoRetryStart(): Promise<ApproveResult> {
+  return { ok: false, needs: "start", message: START_FAILED };
 }
 
 export async function demoNeedsPermission(): Promise<OpenPrResult> {

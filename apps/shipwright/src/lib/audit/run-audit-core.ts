@@ -69,7 +69,7 @@ const FAILURE_TEXT: Record<Phase, string> = {
 };
 
 // Waits for `work`, but not longer than `ms`: then it throws, so a hanging request can't keep the scan from being closed.
-async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+export async function within<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => reject(Object.assign(new Error("Took too long"), { name: "TimeoutError" })), ms);

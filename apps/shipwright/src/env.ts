@@ -39,6 +39,12 @@ export const env = createEnv({
     SHIPWRIGHT_SANDBOX_SUPABASE_URL: z.url().optional(),
     SHIPWRIGHT_SANDBOX_DB_URL: z.string().startsWith("postgres").optional(),
     SHIPWRIGHT_SANDBOX_SITE_URL: z.url().optional(),
+    // Day 19: "1" makes the Inngest SDK talk to the local dev server (pnpm dev:inngest). Local only, never set it in Vercel.
+    INNGEST_DEV: z.string().optional(),
+    // Day 19, production: the keys that let this app send events to Inngest and check that a call really came from Inngest.
+    // Set both in Vercel (Inngest dashboard > Manage > Event keys / Signing key). Never together with INNGEST_DEV.
+    INNGEST_EVENT_KEY: z.string().min(1).optional(),
+    INNGEST_SIGNING_KEY: z.string().min(1).optional(),
     // Set by Vercel (the production domain without "https://"). lib/site.ts uses it when NEXT_PUBLIC_APP_URL is unset.
     VERCEL_PROJECT_PRODUCTION_URL: z.string().optional(),
   },
@@ -65,6 +71,9 @@ export const env = createEnv({
     SHIPWRIGHT_SANDBOX_SUPABASE_URL: process.env.SHIPWRIGHT_SANDBOX_SUPABASE_URL,
     SHIPWRIGHT_SANDBOX_DB_URL: process.env.SHIPWRIGHT_SANDBOX_DB_URL,
     SHIPWRIGHT_SANDBOX_SITE_URL: process.env.SHIPWRIGHT_SANDBOX_SITE_URL,
+    INNGEST_DEV: process.env.INNGEST_DEV,
+    INNGEST_EVENT_KEY: process.env.INNGEST_EVENT_KEY,
+    INNGEST_SIGNING_KEY: process.env.INNGEST_SIGNING_KEY,
     VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   },

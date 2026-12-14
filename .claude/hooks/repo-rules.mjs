@@ -479,6 +479,35 @@ if (FIX_UI_FILE.test(relative) && !AUDIT_TEST_FILE.test(relative) && UNSAFE_HTML
   problems.push("Diffs are customer code: render as text.");
 }
 
+// Rule 19: Durable workflows (Day 19). Long jobs run in Inngest, and what a workflow may do is fenced in: no dev mode in code, no after() for an
+// audit or a fix, one place that mints realtime tokens, and no extra step just to send a nudge. Comments and test files are ignored.
+const INNGEST_FILE = /^apps\/shipwright\/src\/inngest\/.+\.tsx?$/;
+const LONG_JOB_FILE = /^apps\/shipwright\/src\/(?:lib\/(?:audit|fix)\/|app\/\(private\)\/o\/[^/]+\/apps\/[^/]+\/(?:audit|fixes)\/).+\.tsx?$/;
+const SHIPWRIGHT_CODE_FILE = /^apps\/shipwright\/(?:src|scripts)\/.+\.tsx?$/;
+const REALTIME_TOKEN_HOME = "apps/shipwright/src/lib/realtime/token.ts";
+const INNGEST_IS_DEV = /\bisDev\b/;
+// A call named after(...), or an import that renames it (`import { after as later }`), which would hide the call.
+const AFTER_CALL = /(?<![.\w$])after\s*\(|\bafter\s+as\b/;
+const REALTIME_TOKEN_CALL = /\bgetClientSubscriptionToken\b/;
+// Any use of step.realtime (also with spaces or line breaks around the dots) is a nudge that costs its own step.
+const STEP_REALTIME_PUBLISH = /\bstep\s*\.\s*realtime\b/;
+
+if (!AUDIT_TEST_FILE.test(relative)) {
+  const durable = SHIPWRIGHT_CODE_FILE.test(relative) ? stripComments(text) : "";
+  if (INNGEST_FILE.test(relative) && INNGEST_IS_DEV.test(durable)) {
+    problems.push("Use INNGEST_DEV=1 in .env.local only. Dev mode in code turns off signature checks in production (Day 19).");
+  }
+  if (LONG_JOB_FILE.test(relative) && AFTER_CALL.test(durable)) {
+    problems.push("Long jobs run in Inngest workflows, not after() (Day 19).");
+  }
+  if (relative !== REALTIME_TOKEN_HOME && REALTIME_TOKEN_CALL.test(durable)) {
+    problems.push("Mint realtime tokens only after the org check in token.ts.");
+  }
+  if (INNGEST_FILE.test(relative) && STEP_REALTIME_PUBLISH.test(durable)) {
+    problems.push("Progress nudges use inngest.realtime.publish inside an existing step (each step costs an execution).");
+  }
+}
+
 if (SHARED_FILE.test(relative)) {
   const sharedDir = path.posix.dirname(relative);
   const staysInside = (spec) =>

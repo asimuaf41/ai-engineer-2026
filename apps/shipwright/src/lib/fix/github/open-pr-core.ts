@@ -330,13 +330,25 @@ async function run(deps: PrDeps, context: PrContext, installationId: number, sig
   return record(deps, branch, pull);
 }
 
-export async function openPrWith(deps: PrDeps, options: { timeoutMs?: number } = {}): Promise<OpenPrResult> {
+// GitHub took longer than the limit. Only thrown in `rethrow` mode (the workflow decides to try again).
+export class PrTimeoutError extends Error {
+  constructor() {
+    super("GitHub took too long.");
+    this.name = "PrTimeoutError";
+  }
+}
+
+// `rethrow`: for the workflow. An unexpected error (GitHub down, rate limit, our database, a timeout) is thrown AS IT IS, so the
+// workflow can read its status and decide: retry, wait or give up. Without it (the button) the same error becomes a sentence for the
+// person. A fix that cannot become a pull request any more (`Dead`) is failed here in both modes.
+export async function openPrWith(deps: PrDeps, options: { timeoutMs?: number; rethrow?: boolean } = {}): Promise<OpenPrResult> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const tooSlow = new Promise<OpenPrResult>((resolve) => {
+  const tooSlow = new Promise<OpenPrResult>((resolve, reject) => {
     timer = setTimeout(() => {
       controller.abort();
-      resolve({ ok: false, message: PR_MESSAGES.slow });
+      if (options.rethrow) reject(new PrTimeoutError());
+      else resolve({ ok: false, message: PR_MESSAGES.slow });
     }, options.timeoutMs ?? OPEN_PR_TIMEOUT_MS);
   });
 
@@ -369,8 +381,12 @@ export async function openPrWith(deps: PrDeps, options: { timeoutMs?: number } =
         }
         return { ok: false, message: error.message };
       }
-      if (controller.signal.aborted) return { ok: false, message: PR_MESSAGES.slow };
+      if (controller.signal.aborted) {
+        if (options.rethrow) throw new PrTimeoutError();
+        return { ok: false, message: PR_MESSAGES.slow };
+      }
       if (notAllowed(error)) return { ok: false, needs: "permissions", url: settingsUrl, message: PR_MESSAGES.permissions };
+      if (options.rethrow) throw error;
       // Our own database, not GitHub. Its message is ours: the operation and a database code, never data.
       if (error instanceof Error && error.name === "FixDbError") {
         console.warn(`[fix-pr] open failed: ${error.message}`);
@@ -404,5 +420,60 @@ export async function refreshPrWith(deps: PrDeps, signal: AbortSignal): Promise<
   } catch (error) {
     console.warn(`[fix-pr] refresh failed: ${describeForLog(explainGitHubError(error))} name=${error instanceof Error ? error.name : "unknown"}`);
     return { ok: false, message: REFRESH_FAILED };
+  }
+}
+
+export type FreshResult = { ok: true } | { ok: false; message: string };
+
+// "Did the founder's code change since this fix was made?" Read only, so the workflow can show it as its own step and fail early.
+// For every file the fix touches, the file on the default branch must be the same as at the commit the fix was made from. If not, the
+// fix is `stale` and nobody can open a pull request from it. A pull request that is already open is fine (nothing to check).
+// openPrWith checks the same thing again right before it writes, because time passes between the two steps.
+// GitHub errors are thrown as they are (the workflow reads their status); a fix that can never be opened is failed here.
+export async function checkFreshWith(deps: PrDeps, options: { timeoutMs?: number } = {}): Promise<FreshResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? OPEN_PR_TIMEOUT_MS);
+  try {
+    const context = await deps.load();
+    if (!context) return { ok: false, message: PR_MESSAGES.notFound };
+    const { fix, app, installationId } = context;
+    if (fix.status === "opened") return { ok: true };
+    if (fix.status !== "approved") return { ok: false, message: PR_MESSAGES.notApproved };
+    // Like openPrWith: no connection is not the end of the fix. It stays approved and the person is told to reconnect.
+    if (installationId === null) return { ok: false, message: PR_MESSAGES.reconnect };
+    if (!fix.repoFullName) throw new Dead(PR_MESSAGES.noRepo);
+    if (!sameRepo(fix.repoFullName, app.repoFullName)) throw new Dead(PR_MESSAGES.repoChanged);
+    if (!fix.baseSha || fix.edits.length === 0) throw new Dead(PR_MESSAGES.notRebuilt);
+    const repo = repoOf(app.repoFullName);
+
+    const client = await deps.client(installationId, controller.signal);
+    const live = await orMissing(client.repos.get(repo));
+    if (live === null) throw new Dead(PR_MESSAGES.repoGone);
+    if (!sameRepo(live.full_name, fix.repoFullName)) throw new Dead(PR_MESSAGES.repoChanged);
+
+    const head = (await orMissing(client.git.getRef({ ...repo, ref: `heads/${live.default_branch}` })))?.object.sha;
+    if (!head) throw new Later(PR_MESSAGES.noDefaultBranch);
+    for (const path of new Set(fix.edits.map((edit) => edit.path))) {
+      controller.signal.throwIfAborted();
+      const [then, now] = [await fileAt(client, repo, path, fix.baseSha), await fileAt(client, repo, path, head)];
+      if ((now?.sha ?? null) !== (then?.sha ?? null)) throw new Dead(PR_MESSAGES.stale, "stale");
+    }
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof Later) throw new Error(error.message);
+    if (error instanceof Dead) {
+      try {
+        await deps.fail(error.message, error.status);
+      } catch (inner) {
+        console.warn(`[fix-pr] could not mark the fix failed: ${inner instanceof Error ? inner.name : "unknown"}`);
+      }
+      return { ok: false, message: error.message };
+    }
+    if (controller.signal.aborted) throw new PrTimeoutError();
+    // "Resource not accessible by integration": a missing permission, which a retry never fixes. The fix stays approved.
+    if (notAllowed(error)) return { ok: false, message: PR_MESSAGES.permissions };
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
 }

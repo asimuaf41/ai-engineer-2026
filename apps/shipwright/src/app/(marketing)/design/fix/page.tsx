@@ -3,7 +3,7 @@ import Link from "next/link";
 import { FixReview } from "@/components/fix/fix-review";
 import { FixSkeleton } from "@/components/fix/fix-skeleton";
 import { FIX_FIXTURES, FIX_FIXTURE_NAMES, isFixFixtureName } from "@/lib/fix/fixtures";
-import { demoAskExpert, demoDiscard, demoNeedsPermission, demoOpenPr, demoRefresh, demoRetry } from "./actions";
+import { demoAskExpert, demoDiscard, demoNeedsPermission, demoOpenPr, demoRefresh, demoRetry, demoRetryStart, demoStartFailed } from "./actions";
 
 // Internal: a preview of the fix review page with fake data, so every state can be seen and scanned for accessibility without a
 // database. The real page is under /o/<workspace>/apps/<app>/fixes/<fix>.
@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
       </nav>
 
       {/* The key makes each state a fresh page, so ticked boxes don't carry over. */}
-      {loading ? <FixSkeleton /> : <FixReview key={fixture} data={FIX_FIXTURES[fixture]} discard={demoDiscard} makeFix={demoRetry} askExpert={demoAskExpert} approve={demoOpenPr} openPr={fixture === "needs-permission" ? demoNeedsPermission : demoOpenPr} refresh={demoRefresh} />}
+      {loading ? <FixSkeleton /> : <FixReview key={fixture} data={FIX_FIXTURES[fixture]} discard={demoDiscard} makeFix={demoRetry} askExpert={demoAskExpert} approve={fixture === "start-failed" ? demoStartFailed : demoOpenPr} retryStart={demoRetryStart} preview openPr={fixture === "needs-permission" ? demoNeedsPermission : demoOpenPr} refresh={demoRefresh} />}
     </div>
   );
 }

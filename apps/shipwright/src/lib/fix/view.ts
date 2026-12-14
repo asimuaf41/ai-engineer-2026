@@ -2,6 +2,7 @@
 // The note and checks are JSON saved by our own code; they are still read carefully, so an old or odd row never breaks the page.
 import { z } from "zod";
 import type { createClient } from "@/lib/supabase/server";
+import { toStepStatus, toScanStatus, fixRunStatus, type RunStepRow, type RunSnapshot } from "../runs/progress";
 import { FIX_STOPPED, proofState, stripInvisible, type Detector, type FindingStatus, type LiveCheckResult } from "../audit/view-model";
 import { isLiveFix } from "./plan";
 import { showHiddenLines } from "./diff-parse";
@@ -41,6 +42,14 @@ export async function loadFixPage(input: { db: Db; slug: string; orgId: string; 
   const stopped = data.status === "generating" && !isLiveFix({ status: data.status, createdAt: data.created_at }, Date.now());
   const status = (stopped ? "failed" : data.status) as FixStatus;
   const finding = data.findings;
+  // The first data of the live card. A dead run (shown as failed above) has no card.
+  let progress: RunSnapshot | null = null;
+  if (status === "generating" || status === "approved") {
+    const steps = await input.db.from("run_steps").select("step, label, position, status, detail, attempt").eq("fix_id", input.fixId).eq("org_id", input.orgId).order("position", { ascending: true });
+    if (steps.error) throw new Error(`Could not read the fix steps (code ${steps.error.code}).`);
+    const rows: RunStepRow[] = steps.data.map((step) => ({ step: step.step, label: step.label, position: step.position, status: toStepStatus(step.status), detail: step.detail, attempt: step.attempt }));
+    progress = { scan: { status: toScanStatus(fixRunStatus(status, rows)), startedAt: data.created_at, finishedAt: null }, steps: rows };
+  }
   const liveChecks = finding.evidence.flatMap((item) => {
     const result = LiveResult.safeParse(item.result);
     return item.check_id && result.success ? [{ result: result.data satisfies LiveCheckResult }] : [];
@@ -74,5 +83,6 @@ export async function loadFixPage(input: { db: Db; slug: string; orgId: string; 
     patchSha256: data.patch_sha256,
     prCheckedAt: data.pr_checked_at,
     repoPublic: null,
+    progress,
   };
 }

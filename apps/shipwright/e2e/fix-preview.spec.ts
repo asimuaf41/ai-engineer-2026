@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 const PREVIEW = "/design/fix";
-const STATES = ["review", "member", "unreadable", "human-check", "generating", "public", "approved", "needs-permission", "failed", "ai-gave-up", "template-gave-up", "stale", "discarded", "opened", "merged", "closed", "loading"];
+const STATES = ["review", "member", "unreadable", "human-check", "generating", "start-failed", "opening", "public", "approved", "needs-permission", "failed", "ai-gave-up", "template-gave-up", "stale", "discarded", "opened", "merged", "closed", "loading"];
 
 for (const state of STATES) {
   test(`${PREVIEW}?state=${state} does not scroll sideways at 375 px`, async ({ page }) => {
@@ -76,4 +76,46 @@ test("an open pull request can be viewed and refreshed, a merged one says what t
   await page.goto(`${PREVIEW}?state=merged`);
   await expect(page.getByText("Merged ✓. Run the audit again to confirm it's fixed.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Refresh" })).toHaveCount(0);
+});
+
+// Day 19, part 4: making a fix and opening its pull request are workflows, and the page shows their steps.
+test("a fix being made shows its steps, and there is no extra polling while the preview is frozen", async ({ page }) => {
+  const calls: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET" || request.headers()["next-router-prefetch"]) return;
+    if (/\/rest\/v1\//.test(request.url())) calls.push(request.url());
+  });
+  await page.goto(`${PREVIEW}?state=generating`);
+  const card = page.getByRole("region", { name: "Making your fix" });
+  await expect(card).toBeVisible();
+  await expect(card.getByText("Reading your code")).toBeVisible();
+  await expect(card.getByText("Writing the fix")).toBeVisible();
+  await expect(card.getByText("Checking it")).toBeVisible();
+  // Only the make-fix steps (none of the pull-request ones), and no Stop button for a fix.
+  await expect(card.getByText("Opening the pull request")).toHaveCount(0);
+  await expect(card.getByRole("button", { name: /Stop/ })).toHaveCount(0);
+  await expect(card.getByRole("progressbar", { name: "Fix progress" })).toHaveAttribute("aria-valuenow", "33");
+  await page.waitForTimeout(1500);
+  expect(calls).toEqual([]);
+});
+
+test("an approved fix shows the pull-request steps, and a retry is said in words", async ({ page }) => {
+  await page.goto(`${PREVIEW}?state=opening`);
+  const card = page.getByRole("region", { name: "Opening your pull request" });
+  await expect(card.getByText("Checking your code didn't change")).toBeVisible();
+  await expect(card.getByText("Trying again", { exact: true })).toBeVisible();
+  await expect(card.getByText("Reading your code")).toHaveCount(0);
+  // While the job runs there is no second "Open pull request" button to press.
+  await expect(page.getByRole("button", { name: "Open pull request" })).toHaveCount(0);
+});
+
+test("if starting the job fails after approving, there is a Retry button and no second approve", async ({ page }) => {
+  await page.goto(`${PREVIEW}?state=start-failed`);
+  await page.getByRole("checkbox", { name: "I read the changes" }).click();
+  await page.getByRole("button", { name: "Approve and open pull request" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Approved. Starting the PR failed." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve and open pull request" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Approved. Starting the PR failed." })).toBeVisible();
 });

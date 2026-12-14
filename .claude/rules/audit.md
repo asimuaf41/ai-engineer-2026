@@ -36,13 +36,15 @@ Why: a founder only trusts an audit if every finding is real and points at their
 | Findings per agent | 12 | The agent stops at 12; any extra draft is refused and counted as dropped |
 | Cost per agent | $0.60 | The agent stops after the step that crossed it |
 | Time per agent | 200 s | Counts as a timeout; kept if it already reported findings |
-| Cost per audit | $2.50 | Counted step by step across all agents; past it everything running is aborted and agents that have not started are skipped |
+| Cost per audit | $2.50 | Counted live and shared: each model step's cost is added to the database as it ends (`server.add_agent_cost`) and the answer is the total of ALL agents; past it that agent stops after its current step, and agents that have not started are skipped. Overshoot is at most one step per running agent |
 | Time for the AI checks | 220 s | Everything still running is aborted, then results are saved |
 | Time for the live checks (Day 17) | 60 s, and never past 280 s into the audit | What is proven stays, nothing more is written; the scan keeps `live_status`, `live_message` and `live_ms` |
 | Time per audit | 280 s + closing the scan | The page limit is 300 s |
 
-Related knobs: 5 agents (security, rls, performance, ai_cost, supabase_config), at most 4 run at the same time (`AUDIT_CONCURRENCY`); the Audit page calls a scan that still says "running" after 6 minutes "stopped"; the database fails such a scan
-itself, but only when the next audit starts and only after 30 minutes; the page polls every 3 seconds for at most 10 minutes; at most 300 findings are shown.
+Related knobs: 5 agents (security, rls, performance, ai_cost, supabase_config). In the durable workflow (Day 19) all 5 run at the same time, each in its own step with its own retry
+(`AUDIT_CONCURRENCY = 4` still limits the script runner `runAuditCore`); a busy provider (429, 529, 5xx) is waited out once (at most 60 s) before the check is marked failed. A step is tried at most 2 times, counted by
+`run_steps.attempt`. A scan with no sign of life (`heartbeat_at`) for 20 minutes is "lost": the page says so, the database frees the app, and the 10-minute sweeper (`sweep-stuck-runs`) fails it;
+the page listens to realtime (a nudge only: it re-reads `run_steps` and the scan from the database) and, when realtime is not open, asks every 5 seconds for at most 15 minutes; at most 300 findings are shown.
 
 ## Before saying "done"
 

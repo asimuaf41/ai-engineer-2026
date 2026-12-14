@@ -393,3 +393,37 @@ export async function loadFixForPr(input: { orgId: string; fixId: string }): Pro
     },
   };
 }
+
+// ───────────── What the workflows read (Day 19, part 4) ─────────────
+
+export type FixToMake = { fixId: string; appId: string; findingId: string; method: FixMethod; status: FixStatus };
+
+// One fix of THIS workspace, with what the workflow needs to make it. null = not a fix of this workspace.
+export async function loadFixToMake(input: { orgId: string; fixId: string }): Promise<FixToMake | null> {
+  const { data, error } = await createAdminClient().from("fix_prs").select("id, app_id, finding_id, method, status").eq("org_id", input.orgId).eq("id", input.fixId).maybeSingle();
+  if (error) throw new FixDbError("read fix", error.code);
+  if (!data) return null;
+  return { fixId: data.id, appId: data.app_id, findingId: data.finding_id, method: data.method as FixMethod, status: data.status as FixStatus };
+}
+
+// Where a fix stands now. The workflows use it to stay safe when they run twice. null = not a fix of this workspace.
+export async function readFixStatus(input: { orgId: string; fixId: string }): Promise<FixStatus | null> {
+  const { data, error } = await createAdminClient().from("fix_prs").select("status").eq("org_id", input.orgId).eq("id", input.fixId).maybeSingle();
+  if (error) throw new FixDbError("read status", error.code);
+  return data ? (data.status as FixStatus) : null;
+}
+
+// One row in usage_events for ONE AI attempt of a fix, also a failed one: it was paid for. Ids and short words only in `meta`.
+export async function recordFixUsage(input: { orgId: string; appId: string; fixId: string; promptVersion: string; tokens: number; costUsd: number }): Promise<void> {
+  const { error } = await createAdminClient()
+    .from("usage_events")
+    .insert({
+      org_id: input.orgId,
+      app_id: input.appId,
+      kind: "ai_tokens",
+      quantity: input.tokens,
+      cost_usd: input.costUsd,
+      meta: { purpose: "fix", fixId: input.fixId, promptVersion: input.promptVersion },
+    });
+  if (error) throw new FixDbError("record usage", error.code);
+}

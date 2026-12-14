@@ -6,16 +6,13 @@ import { loadAuditPage } from "@/lib/audit/view";
 import { latestReadyIndex } from "@/lib/code-index/db";
 import { ADMIN_ROLES, requireOrg } from "@/lib/orgs";
 import { createClient } from "@/lib/supabase/server";
-import { startAuditAction } from "./actions";
+import { startAuditAction, stopAudit } from "./actions";
 import { askExpert } from "./expert-actions";
 import { makeFixAction } from "./fix-actions";
 import { recheckFinding } from "./recheck-actions";
 import { setFindingStatus } from "./status-actions";
 
 export const metadata: Metadata = { title: "Audit" };
-// "Run audit" runs after the click returns, on this page's time limit. 300 seconds is the most a function may run.
-// The audit stops its AI checks at 220 seconds and its live checks by 280, which leaves 20 to close the scan.
-export const maxDuration = 300;
 
 type SearchParams = { error?: string | string[] };
 
@@ -43,5 +40,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     liveEnabled: app.data.live_checks_enabled,
   });
 
-  return <AuditView data={data} errorValue={query.error} start={startAuditAction} setStatus={setFindingStatus} askExpert={askExpert} recheck={recheckFinding} makeFix={makeFixAction} />;
+  return <AuditView data={data} errorValue={query.error} start={startAuditAction} stop={stopAudit} setStatus={setFindingStatus} askExpert={askExpert} recheck={recheckFinding} makeFix={makeFixAction} />;
 }

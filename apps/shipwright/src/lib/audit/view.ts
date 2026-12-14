@@ -4,6 +4,7 @@ import type { createClient } from "@/lib/supabase/server";
 import { canStartFix, isLiveFix, patchCovers, sharesOnePatch } from "../fix/plan";
 import type { FixMethod, FixStatus } from "../fix/types";
 import { hasLiveCheck } from "../live/checks";
+import { toScanStatus, toStepStatus, type RunSnapshot } from "../runs/progress";
 import { AREAS } from "./catalog";
 import { canRunAgain, isStopped } from "./stale";
 import { SEVERITIES, quoteFromEvidence, stripInvisible, type AgentStatus, type AuditFindingRow, type Confidence, type Detector, type FindingStatus, type FixSummary, type LiveCheckResult, type LiveStatus } from "./view-model";
@@ -13,9 +14,10 @@ type Db = Awaited<ReturnType<typeof createClient>>;
 export type AuditAgentRow = { agent: (typeof AREAS)[number]; status: AgentStatus; findingsCount: number; error: string | null };
 
 export type AuditScanInfo = {
+  id: string;
   status: "queued" | "running" | "succeeded" | "failed" | "canceled";
-  stopped: boolean; // "running" for too long: the process died
-  canRunAgain: boolean; // the database would accept a new audit now (it clears a dead one only after 30 minutes)
+  stopped: boolean; // no sign of life for 20 minutes: the audit was lost
+  canRunAgain: boolean; // the database would accept a new audit now (it clears a lost one after 20 quiet minutes)
   score: number | null;
   error: string | null;
   commitSha: string | null;
@@ -33,6 +35,7 @@ export type AuditPageData = {
   hasReadyIndex: boolean;
   liveEnabled: boolean; // the founder's live checks switch
   scan: AuditScanInfo | null;
+  progress: RunSnapshot | null; // the live step list, only while the audit is queued or running (the browser keeps it fresh from there)
   agents: AuditAgentRow[]; // in the fixed order of AREAS
   findings: AuditFindingRow[]; // open, proven, fixing and dismissed (the page splits them)
   findingsTruncated: boolean; // there were more than MAX_FINDINGS: only the first ones are shown
@@ -52,7 +55,7 @@ export async function loadAuditPage(args: { db: Db; slug: string; orgId: string;
   const { db, orgId, appId } = args;
   const scanResult = await db
     .from("scans")
-    .select("id, status, score, error, commit_sha, created_at, started_at, finished_at, live_status, live_message")
+    .select("id, status, score, error, commit_sha, created_at, started_at, heartbeat_at, finished_at, live_status, live_message")
     .eq("org_id", orgId)
     .eq("app_id", appId)
     .order("created_at", { ascending: false })
@@ -93,6 +96,8 @@ export async function loadAuditPage(args: { db: Db; slug: string; orgId: string;
   }
 
   const scanRow = scanResult.data;
+  // The last sign of life of the scan (the workflow refreshes the heartbeat at every step).
+  const lastSeen = scanRow ? (scanRow.heartbeat_at ?? scanRow.started_at ?? scanRow.created_at) : "";
   let agents: AuditAgentRow[] = [];
   if (scanRow) {
     // Only the columns members may read (the others hold tokens, cost and model names).
@@ -102,6 +107,17 @@ export async function loadAuditPage(args: { db: Db; slug: string; orgId: string;
       const row = runs.data.find((run) => run.agent === area);
       return row ? [{ agent: area, status: pick(AGENT_STATUSES, row.status, "failed"), findingsCount: row.findings_count, error: row.error }] : [];
     });
+  }
+
+  // The first picture of the live card, read here so the page is right on the first paint and after a reload.
+  let progress: RunSnapshot | null = null;
+  if (scanRow && (scanRow.status === "queued" || scanRow.status === "running")) {
+    const steps = await db.from("run_steps").select("step, label, position, status, detail, attempt").eq("org_id", orgId).eq("scan_id", scanRow.id).order("position", { ascending: true });
+    if (steps.error) throw new Error(`Could not read the steps (code ${steps.error.code}).`);
+    progress = {
+      scan: { status: toScanStatus(scanRow.status), startedAt: scanRow.started_at, finishedAt: scanRow.finished_at },
+      steps: steps.data.map((step) => ({ step: step.step, label: step.label, position: step.position, status: toStepStatus(step.status), detail: step.detail, attempt: step.attempt })),
+    };
   }
 
   const findings: AuditFindingRow[] = findingsResult.data.flatMap((row) => {
@@ -148,9 +164,10 @@ export async function loadAuditPage(args: { db: Db; slug: string; orgId: string;
     liveEnabled: args.liveEnabled,
     scan: scanRow
       ? {
+          id: scanRow.id,
           status: pick(SCAN_STATUSES, scanRow.status, "failed"),
-          stopped: isStopped(scanRow.status, scanRow.created_at, now),
-          canRunAgain: canRunAgain(scanRow.status, scanRow.created_at, now),
+          stopped: isStopped(scanRow.status, lastSeen, now),
+          canRunAgain: canRunAgain(scanRow.status, lastSeen, now),
           score: scanRow.score,
           error: scanRow.error,
           commitSha: scanRow.commit_sha,
@@ -160,6 +177,7 @@ export async function loadAuditPage(args: { db: Db; slug: string; orgId: string;
           liveMessage: scanRow.live_message === null ? null : stripInvisible(scanRow.live_message),
         }
       : null,
+    progress,
     agents,
     findings,
     findingsTruncated: findingsResult.data.length >= MAX_FINDINGS,

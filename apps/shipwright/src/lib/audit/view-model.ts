@@ -170,7 +170,7 @@ export function announceFinished(previous: Partial<Record<Area, AgentStatus>> | 
 
 export type RunButton = "hidden" | "no_index" | "running" | "cooldown" | "ready";
 
-// Who sees which "Run audit" button. `cooldown`: a cut-off audit that the database still counts as running (it clears it after 30 minutes).
+// Who sees which "Run audit" button. `cooldown`: a cut-off audit that the database still counts as running (it clears it after 20 quiet minutes).
 export function runButtonState(input: { canManage: boolean; hasReadyIndex: boolean; scan: { status: string; stopped: boolean; canRunAgain: boolean } | null }): RunButton {
   if (!input.canManage) return "hidden";
   const { scan } = input;
@@ -178,6 +178,10 @@ export function runButtonState(input: { canManage: boolean; hasReadyIndex: boole
   if (scan && (scan.status === "running" || scan.status === "queued")) return scan.stopped ? (scan.canRunAgain ? "ready" : "cooldown") : "running";
   return input.hasReadyIndex ? "ready" : "no_index";
 }
+
+// The server action behind the Stop button. "already" = it was over by the time of the click (a second click, or a second tab).
+export type StopResult = "stopped" | "already" | "forbidden" | "error";
+export type StopAction = (slug: string, scanId: string) => Promise<StopResult>;
 
 // Dismiss and Reopen only move between "open-ish" and "dismissed". A finding the server has marked fixed is never touched by a click.
 export type StatusTarget = "dismissed" | "open";

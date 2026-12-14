@@ -5,7 +5,7 @@
 import "server-only";
 import { getAppForIndex } from "@/lib/code-index/db";
 import { claimFixForPr, failFix, loadFixForPr, loadGithubInstallation, markFixOpened, setFixPrState } from "@/lib/fix/db";
-import { openPrWith, refreshPrWith, type OpenPrResult, type PrClient, type PrContext, type PrDeps, type RefreshResult } from "@/lib/fix/github/open-pr-core";
+import { checkFreshWith, openPrWith, refreshPrWith, type FreshResult, type OpenPrResult, type PrClient, type PrContext, type PrDeps, type RefreshResult } from "@/lib/fix/github/open-pr-core";
 import { freshInstallationOctokit, installationInfo, installationOctokit } from "@/lib/github/app";
 
 const REFRESH_TIMEOUT_MS = 5_000;
@@ -60,6 +60,13 @@ function depsFor({ orgId, fixId }: { orgId: string; fixId: string }): PrDeps {
 // Opening writes, so it uses a token made now.
 export const openFixPr = (input: { orgId: string; fixId: string }): Promise<OpenPrResult> =>
   openPrWith({ ...depsFor(input), client: (installationId, signal) => prClient(installationId, signal, freshInstallationOctokit) });
+
+// The workflow's version: unexpected errors are thrown as they are (it reads their status and decides), not turned into sentences.
+export const openFixPrForWorkflow = (input: { orgId: string; fixId: string }): Promise<OpenPrResult> =>
+  openPrWith({ ...depsFor(input), client: (installationId, signal) => prClient(installationId, signal, freshInstallationOctokit) }, { rethrow: true });
+
+// Read only: has the code changed since the fix was made?
+export const checkFixFresh = (input: { orgId: string; fixId: string }): Promise<FreshResult> => checkFreshWith(depsFor(input));
 
 export const refreshPrState = (input: { orgId: string; fixId: string }): Promise<RefreshResult> => refreshPrWith(depsFor(input), AbortSignal.timeout(REFRESH_TIMEOUT_MS));
 

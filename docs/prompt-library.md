@@ -12,6 +12,7 @@ You bring the knowledge (what is dangerous, what "done" means). The AI brings th
 ```
 1. NOTES      6 rough bullets (want, where, danger, numbers, fail, test)
 2. DRAFT      /draft-prompt <notes> → answer its questions
+2b. STEP TABLE multi-step job? fill the STEPS table; never leave "if it runs twice" empty   ← new
 3. CHECK      the 5 checks below
 4. PRE-MORTEM /premortem → add the 2–3 best new RULES or PROOF lines   ← new
 5. RUN        paste into a NEW Claude Code session
@@ -30,6 +31,33 @@ Example of step 4, each failure with the line that stops it:
                                                    → RULE: profiles gets read-only policies.
 5. The AI's search text matches 2 places → the wrong place gets edited.
                                                    → RULE: find text must match exactly once.
+```
+
+### Step 2b: the step table
+
+> TODO: this example is drafted by hand; compare it with the course's Day 19 Part P before relying on it.
+
+For a multi-step job (workflow, import, payment, email, PR, sync), the draft must hold a STEPS table.
+Retries run a step twice, and a crash stops a job half way. The table makes you decide both before any code.
+If you don't know what happens when a step runs twice, that is the bug. Ask; never leave it empty.
+
+```
+| step | does            | writes                | if it runs twice            | if it fails                 | founder sees        |
+|------|-----------------|-----------------------|-----------------------------|-----------------------------|---------------------|
+| 1    | create user     | users row             | unique email → no-op        | stop, nothing written       | signup error        |
+| 2    | send welcome    | email provider        | SENDS AGAIN  ← bug 1        | retry 3x, then mark failed  | nothing             |
+| 3    | record "sent"   | emails_sent row       | unique (user, kind) → no-op | email went out, no record   | nothing             |
+| 4    | wait 3 days     | scheduled job         | one job per user_id         | job lost → no follow-up     | nothing             |
+| 5    | send follow-up  | email provider        | SENDS AGAIN  ← bug 2        | retry 3x, then mark failed  | nothing             |
+```
+
+Each bug with the line that stops it:
+
+```
+1. Retry of step 2 sends a second welcome email → the user gets 2 mails.
+                                  → RULE: send with an idempotency key "welcome:<user_id>"; check emails_sent first.
+2. Retry of step 5 sends a second follow-up, or sends it after the user unsubscribed.
+                                  → RULE: key "followup:<user_id>"; re-read unsubscribed_at right before sending.
 ```
 
 ### The 6 note questions
@@ -61,7 +89,10 @@ My rough notes:
    ON FAILURE, PROCESS, PROOF. Skip a part if it's not needed.
 4. Use only facts from my notes, my answers and the files. If you guess, mark it [GUESS].
 5. Short lines. Every limit is a number. Under 60 lines.
-6. After the prompt, tell me the 3 weakest points of the prompt.
+6. If the task is a multi-step job (workflow, import, payment, email, PR, sync), the draft MUST
+   include a STEPS table: | step | does | writes | if it runs twice | if it fails | founder sees |.
+   Never leave "if it runs twice" empty. If you don't know, ASK me (it counts in the 5 questions).
+7. After the prompt, tell me the 3 weakest points of the prompt.
 ```
 
 ### The 5 checks (before you press Enter)

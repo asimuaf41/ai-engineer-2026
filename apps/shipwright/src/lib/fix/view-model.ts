@@ -1,5 +1,6 @@
 // What the fix review page shows, and who may do what in each status. Pure: the real page, the design preview and the tests use it.
 import type { ProofState } from "../audit/view-model.ts";
+import type { RunSnapshot } from "../runs/progress.ts";
 import type { OpenPrResult } from "./github/open-pr-core.ts";
 import { canStartFix, methodFor } from "./plan.ts";
 import type { FixMethod, FixNote, FixRisk, FixStatus, RuleRerun } from "./types.ts";
@@ -28,13 +29,19 @@ export type FixPageData = {
   patchSha256: string | null; // the hash of the diff on this page: approval is for exactly this
   prCheckedAt: string | null;
   repoPublic: boolean | null; // null = not asked, or we don't know
+  progress: RunSnapshot | null; // the live card's first data (steps), only while the fix is being made or approved
 };
 
 export type DiscardResult = { ok: true } | { ok: false; message: string };
 export type DiscardAction = (slug: string, appId: string, fixId: string) => Promise<DiscardResult>;
 
 export type FixTarget = { slug: string; appId: string; fixId: string };
-export type ApproveAction = (input: FixTarget & { patchSha256: string }) => Promise<OpenPrResult>;
+// What "Approve" answers (Day 19, part 4): the diff is approved and the `open-pr` workflow was started (`started`), or the approval is saved
+// but the job could not be started (`needs: "start"`: show a Retry button, which sends the SAME event again).
+export type ApproveResult = OpenPrResult | { ok: true; started: true } | { ok: false; needs: "start"; message: string };
+export const START_FAILED = "Approved. Starting the PR failed.";
+export type ApproveAction = (input: FixTarget & { patchSha256: string }) => Promise<ApproveResult>;
+export type RetryStartAction = (input: FixTarget) => Promise<ApproveResult>;
 export type OpenPrAction = (input: FixTarget) => Promise<OpenPrResult>;
 export type RefreshActionResult = { ok: true } | { ok: false; message: string };
 export type RefreshAction = (input: FixTarget) => Promise<RefreshActionResult>;
