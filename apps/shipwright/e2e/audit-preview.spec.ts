@@ -2,7 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const STATES = ["finished", "running", "agent-failed", "many", "dismissed", "scan-failed", "stopped", "empty", "no-index"];
+const STATES = ["finished", "running", "queued", "canceled", "agent-failed", "many", "dismissed", "scan-failed", "stopped", "empty", "no-index"];
 
 for (const state of STATES) {
   test(`/design/audit?state=${state} does not scroll sideways at 360 px`, async ({ page }) => {
@@ -61,7 +61,45 @@ test("the Run audit button: members never see it, 'no index' disables it, a runn
   await expect(page.getByText("Index your code first.")).toBeVisible();
   await page.goto("/design/audit?state=running");
   await expect(page.getByRole("button", { name: "Running…" })).toBeDisabled();
-  await expect(page.getByRole("status").filter({ hasText: "We’re checking your code" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Checking your code" })).toBeVisible();
+});
+
+test("the live card shows the steps in order, the 5 AI reviews as one group, and the hard states in words", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/design/audit?state=running");
+  const card = page.getByRole("region", { name: "Checking your code" });
+  await expect(card.getByText("AI review (in parallel)")).toBeVisible();
+  await expect(card.getByText("Trying again", { exact: true }).first()).toBeVisible();
+  await expect(card.getByText("You can close this tab. We’ll keep going.")).toBeVisible();
+  // The live card already lists every review, so the separate "The checks" cards wait for the result.
+  await expect(page.getByRole("heading", { name: "The checks" })).toHaveCount(0);
+  await expect(card.getByRole("progressbar", { name: "Audit progress" })).toHaveAttribute("aria-valuenow", "33");
+  // No old 3-second page refresh: nothing asks the server for the page again by itself.
+  const requests: string[] = [];
+  // Next prefetches the preview's nav links by itself: those are not a refresh of this page.
+  page.on("request", (request) => {
+    if (!request.headers()["next-router-prefetch"]) requests.push(request.url());
+  });
+  await page.waitForTimeout(4000);
+  expect(requests.filter((url) => url.includes("/design/audit"))).toEqual([]);
+});
+
+test("a queued audit says it is waiting, and what it waits for", async ({ page }) => {
+  await page.goto("/design/audit?state=queued");
+  await expect(page.getByText("Waiting to start. If another audit of your workspace is running, this one starts right after it.")).toBeVisible();
+});
+
+test("Stop asks first, says what is kept, and a stopped audit says who stopped it", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/design/audit?state=running");
+  await page.getByRole("button", { name: "Stop audit" }).click();
+  const dialog = page.getByRole("dialog", { name: "Stop this audit?" });
+  await expect(dialog).toContainText("Findings so far are kept.");
+  await dialog.getByRole("button", { name: "Keep going" }).click();
+  await expect(dialog).toBeHidden();
+  await page.goto("/design/audit?state=canceled");
+  await expect(page.getByText("Stopped by a team member")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run again" }).first()).toBeVisible();
 });
 
 test("a failed audit shows the stored message and a way to run again", async ({ page }) => {

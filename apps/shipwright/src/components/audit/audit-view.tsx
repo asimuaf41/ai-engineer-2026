@@ -1,16 +1,16 @@
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
-import { CircleAlertIcon, ClockIcon } from "lucide-react";
+import { CircleAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { AutoRefresh } from "@/components/code-index/auto-refresh";
 import { RelativeTime } from "@/components/code-index/relative-time";
 import { ConnectAlert } from "@/components/connect/connect-alert";
 import { IndexButton } from "@/components/connect/index-button";
 import type { FormAction } from "@/components/connect/types";
+import { RunProgress } from "@/components/runs/run-progress";
 import { connectErrorFor } from "@/lib/connect/errors";
 import { formatUtc, shortSha } from "@/lib/code-index/view-data";
 import type { AuditPageData } from "@/lib/audit/view";
-import { AREA_LABEL, groupBySeverity, liveHeader, runButtonState, severityCounts, splitDismissed, type ExpertAction, type FixAction, type RecheckAction, type StatusAction } from "@/lib/audit/view-model";
+import { AREA_LABEL, groupBySeverity, liveHeader, runButtonState, severityCounts, splitDismissed, type ExpertAction, type FixAction, type RecheckAction, type StatusAction, type StopAction } from "@/lib/audit/view-model";
 import { AgentCards } from "./agent-cards";
 import { FindingCard } from "./finding-card";
 import { ScoreBlock } from "./score-block";
@@ -27,11 +27,12 @@ const WHAT_WE_CHECK = [
 
 // The whole Audit page, drawn from plain data (the real page reads it as the signed-in person; the design preview uses fake data).
 // Nothing in here fetches anything. Owners and admins get the Run button; every member can read and dismiss.
-export function AuditView({ data, errorValue, start, setStatus, askExpert, recheck, makeFix }: { makeFix: FixAction; data: AuditPageData; errorValue?: unknown; start: FormAction; setStatus: StatusAction; askExpert: ExpertAction; recheck: RecheckAction }) {
+export function AuditView({ data, errorValue, start, stop, setStatus, askExpert, recheck, makeFix, preview = false }: { preview?: boolean; stop: StopAction; makeFix: FixAction; data: AuditPageData; errorValue?: unknown; start: FormAction; setStatus: StatusAction; askExpert: ExpertAction; recheck: RecheckAction }) {
   const { scan } = data;
   const active = scan !== null && (scan.status === "running" || scan.status === "queued") && !scan.stopped;
   const finished = scan !== null && scan.status === "succeeded";
-  const failed = scan !== null && (scan.status === "failed" || scan.status === "canceled");
+  const failed = scan !== null && scan.status === "failed";
+  const canceled = scan !== null && scan.status === "canceled";
   const button = runButtonState({ canManage: data.canManage, hasReadyIndex: data.hasReadyIndex, scan });
   const error = connectErrorFor(errorValue);
   const { active: open, dismissed } = splitDismissed(data.findings);
@@ -82,7 +83,7 @@ export function AuditView({ data, errorValue, start, setStatus, askExpert, reche
         </div>
         <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
           <div className="flex flex-wrap items-center gap-2">
-            {button === "ready" ? runForm(failed ? "Run again" : scan ? "Run audit again" : "Run audit") : null}
+            {button === "ready" ? runForm(failed || canceled ? "Run again" : scan ? "Run audit again" : "Run audit") : null}
             {button === "running" ? (
               <Button type="button" size="lg" className="h-11" disabled aria-describedby="run-note">
                 Running…
@@ -107,7 +108,7 @@ export function AuditView({ data, errorValue, start, setStatus, askExpert, reche
           ) : null}
           {button === "cooldown" ? (
             <p id="run-note" className="text-sm text-muted-foreground">
-              The last audit was cut off. You can run it again 30 minutes after it started.
+              The last audit was lost. You can run it again in a moment.
             </p>
           ) : null}
           {button === "running" ? (
@@ -145,18 +146,25 @@ export function AuditView({ data, errorValue, start, setStatus, askExpert, reche
         </section>
       ) : (
         <>
-          {active ? (
-            <div role="status" className="flex items-start gap-2 text-sm text-muted-foreground">
-              <ClockIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
-              <span>We’re checking your code. This page updates by itself.</span>
-              <AutoRefresh />
-            </div>
-          ) : null}
+          {active && data.progress ? <RunProgress slug={data.slug} id={scan.id} initial={data.progress} preview={preview} stop={stop} /> : null}
           {scan.stopped ? (
             <Alert variant="warning">
               <CircleAlertIcon aria-hidden />
               <AlertTitle>This audit stopped unexpectedly</AlertTitle>
-              <AlertDescription>The server was interrupted before it finished. What was saved before that is shown below. You can run the audit again 30 minutes after it started.</AlertDescription>
+              <AlertDescription>
+                <p>It showed no sign of life for 20 minutes. What was saved before that is shown below.</p>
+                {button === "ready" ? <div className="mt-3">{runForm("Run again")}</div> : null}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+          {canceled ? (
+            <Alert>
+              <CircleAlertIcon aria-hidden />
+              <AlertTitle>Stopped by a team member</AlertTitle>
+              <AlertDescription>
+                <p>Findings saved before it stopped are shown below. There is no new score.</p>
+                {button === "ready" ? <div className="mt-3">{runForm("Run again")}</div> : null}
+              </AlertDescription>
             </Alert>
           ) : null}
           {failed ? (
@@ -179,7 +187,8 @@ export function AuditView({ data, errorValue, start, setStatus, askExpert, reche
             </Alert>
           ) : null}
 
-          <AgentCards agents={data.agents} stopped={scan.stopped} />
+          {/* While the audit is going, the live card above already shows every review: the cards come back with the result. */}
+          {active ? null : <AgentCards agents={data.agents} stopped={scan.stopped} />}
 
           <section aria-labelledby="findings-title" className="flex flex-col gap-4">
             <h2 id="findings-title" tabIndex={-1} className="text-lg font-semibold outline-none">

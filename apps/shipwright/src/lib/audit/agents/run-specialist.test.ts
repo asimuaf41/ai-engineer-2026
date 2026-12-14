@@ -6,7 +6,7 @@ import { AUDIT_MODEL_IDS } from "@repo/ai/models";
 import { finish } from "@repo/ai/scripted-model";
 import { baseInstructions } from "../prompts/base.ts";
 import { buildFirstMessage } from "./first-message.ts";
-import { runSpecialist, sumUsage } from "./run-specialist.ts";
+import { runSpecialist, sumUsage, transientFailure } from "./run-specialist.ts";
 import {
   APP, INDEX, ORG, WEBHOOK_QUOTE, callsTurn, goodDraft, haikuCost, inputsFor, repoOf, runOptions, securityConfig, sequence, stopTurn, systemText, toolAnswers, webhookRepo, type Turn,
 } from "./test-helpers.ts";
@@ -343,4 +343,15 @@ test("agent: the saved line is where the quote really is, not the (slightly wron
   assert.equal(result.findings[0]?.line, 7);
   assert.equal(result.findings[0]?.end_line, 7);
   assert.deepEqual(result.findings[0]?.evidence.data, { path: PATH, startLine: 7, endLine: 7, quote: WEBHOOK_QUOTE });
+});
+
+const busyError = (statusCode: number | undefined, headers?: Record<string, string>) => new APICallError({ message: "x", url: "https://example.test", requestBodyValues: {}, statusCode, responseHeaders: headers });
+
+test("transientFailure: busy or overloaded providers can be tried again, key and request problems can't", () => {
+  assert.deepEqual(transientFailure(busyError(429, { "retry-after": "12" })), { retryAfterS: 12 });
+  assert.deepEqual(transientFailure(busyError(529)), { retryAfterS: null });
+  assert.deepEqual(transientFailure(busyError(503)), { retryAfterS: null });
+  assert.equal(transientFailure(busyError(401)), null);
+  assert.equal(transientFailure(busyError(400)), null);
+  assert.equal(transientFailure(new Error("our own bug")), null);
 });

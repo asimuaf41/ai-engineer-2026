@@ -7,6 +7,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything EXCEPT: static files, optimized images, the favicon, image files, and /api/chat (the proxy never touches the chat stream).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/chat|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // Everything EXCEPT: static files, optimized images, the favicon, image files, /api/chat (the proxy never touches the chat stream)
+  // and /api/inngest (the Inngest SDK checks Inngest's own signature, so there is no login to redirect to).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/chat|api/inngest|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

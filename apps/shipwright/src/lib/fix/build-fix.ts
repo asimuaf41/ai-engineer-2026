@@ -22,6 +22,8 @@ export type BuildFixInput = {
   now: Date;
   // Reads the files an edit CHANGES (never the ones it creates). Only called when there are any.
   readOriginals: (paths: string[]) => Promise<Map<string, string>>;
+  // Tells the caller which part is starting (display only: the progress card). Never changes the result.
+  onStage?: (stage: "write" | "check") => Promise<void>;
 };
 
 export type BuildFixResult = { ok: true; draft: FixDraft } | { ok: false; message: string };
@@ -32,6 +34,7 @@ export async function buildFix(input: BuildFixInput): Promise<BuildFixResult> {
   const template = TEMPLATES[input.finding.ruleId];
   if (!template) return stop("We don't have a recipe for this one. Ask an expert.");
 
+  await input.onStage?.("write");
   const migrationPaths = input.migrations.files.filter((file) => file.kind === "migration").map((file) => file.path);
   const made = template({
     finding: input.finding,
@@ -54,6 +57,7 @@ export async function buildFix(input: BuildFixInput): Promise<BuildFixResult> {
   const guard = guardEdits(made.edits, { files: original, migrationPaths, knownEnvVars: input.knownEnvVars, changedLines: applied.stats.linesAdded + applied.stats.linesRemoved });
   if (guard.refusals.length > 0) return stop(`We stopped this fix to keep your code safe. ${guard.refusals.join(" ")}`);
 
+  await input.onStage?.("check");
   const result = runFixChecks({ edits: made.edits, original, ruleInputs: input.migrations, resolves: made.resolves });
   if (!result.applies || !result.parses || result.ruleRerun === "still_there") {
     return stop(`We made a fix, but our own checks did not pass, so we are not showing it to you. ${result.problems.join(" ")}`);

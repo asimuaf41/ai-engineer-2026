@@ -36,7 +36,10 @@ $ARGUMENTS
    ON FAILURE, PROCESS, PROOF. Skip a part if it's not needed.
 4. Use only facts from my notes, my answers and the files. If you guess, mark it [GUESS].
 5. Short lines. Every limit is a number. Under 60 lines.
-6. After the prompt, tell me the 3 weakest points of the prompt.
+6. If the task is a multi-step job (workflow, import, payment, email, PR, sync), the draft MUST
+   include a STEPS table: | step | does | writes | if it runs twice | if it fails | founder sees |.
+   Never leave "if it runs twice" empty. If you don't know, ASK me (it counts in the 5 questions).
+7. After the prompt, tell me the 3 weakest points of the prompt.
 
 If the notes are empty, ask for them and stop. A good set of notes answers:
 WANT, WHERE, DANGER, NUMBERS, FAIL, TEST.

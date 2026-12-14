@@ -1,4 +1,5 @@
 // Fake fixes for the design preview (/design/fix). Nothing here is real.
+import type { RunSnapshot, RunStepRow } from "../runs/progress";
 import { TEMPLATE_GAVE_UP } from "./plan";
 import type { FixPageData } from "./view-model";
 
@@ -72,10 +73,27 @@ const REVIEW: FixPageData = {
   patchSha256: "0".repeat(64),
   prCheckedAt: null,
   repoPublic: false,
+  progress: null,
 };
 
 const PR = "https://github.com/example/vibe-notes/pull/7";
 const EMPTY = { note: null, risk: null, checks: null, diff: null } as const;
+
+const step = (id: string, position: number, label: string, status: RunStepRow["status"], detail: string | null = null): RunStepRow => ({ step: id, label, position, status, detail, attempt: status === "queued" ? 0 : 1 });
+const MAKING: RunSnapshot = {
+  scan: { status: "running", startedAt: "2026-12-13T10:00:00.000Z", finishedAt: null },
+  steps: [step("read", 0, "Reading your code", "done"), step("write", 1, "Writing the fix", "running"), step("check", 2, "Checking it", "queued")],
+};
+const OPENING: RunSnapshot = {
+  scan: { status: "running", startedAt: "2026-12-13T10:00:00.000Z", finishedAt: null },
+  steps: [
+    step("read", 0, "Reading your code", "done"),
+    step("write", 1, "Writing the fix", "done"),
+    step("check", 2, "Checking it", "done"),
+    step("stale_check", 3, "Checking your code didn't change", "done"),
+    step("open_pr", 4, "Opening the pull request", "retrying", "Trying again"),
+  ],
+};
 
 export const FIX_FIXTURES = {
   review: REVIEW,
@@ -92,9 +110,11 @@ export const FIX_FIXTURES = {
     diff: TWO_FILE_DIFF,
     note: { ...NOTE, undoSql: undefined, risk: "High: payments stop being recorded if the secret is missing." },
   },
-  generating: { ...REVIEW, ...EMPTY, status: "generating" },
+  generating: { ...REVIEW, ...EMPTY, status: "generating", progress: MAKING },
+  "start-failed": { ...REVIEW },
   public: { ...REVIEW, repoPublic: true },
   approved: { ...REVIEW, status: "approved" },
+  opening: { ...REVIEW, status: "approved", progress: OPENING },
   "needs-permission": { ...REVIEW, status: "approved" },
   failed: { ...REVIEW, ...EMPTY, status: "failed", error: "We couldn't read your code. Try again.", canRetry: true },
   "ai-gave-up": { ...REVIEW, ...EMPTY, title: "The payment webhook does not check who is calling", method: "agent", proof: "code_only", status: "failed", error: "The AI could not fix this safely: the app has no payment library to check the signature with.", canRetry: true },

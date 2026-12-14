@@ -78,6 +78,9 @@ nothing reaches GitHub.
   `open-pr-core.ts` does not even have them.
 - Read the founder's code only through the GitHub App installation, and never log tokens, code or GitHub's own error text.
 - Every step asks "does it already exist?" first, so a retry after a timeout never makes a second PR.
+- Fixes are made and pull requests are opened by Inngest workflows (`make-fix`, `open-pr`; ADR 0018, part 4). Actions only save the row or the approval and
+  send an event with a fixed id (`fix-<id>`, `fix-approved-<id>`). Never open a PR from a Server Action or from `after()`. GitHub errors are classified in
+  `github/classify.ts`; the log gets a status number, never a token or GitHub's text.
 - Components in `components/fix` show a diff as text, never as HTML: a diff is customer code.
 
 ## Before saying "done"

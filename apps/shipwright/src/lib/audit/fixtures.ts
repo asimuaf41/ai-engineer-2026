@@ -1,4 +1,5 @@
 // Fake data for the design preview at /design/audit. Nothing here is real, and the real page never imports this file.
+import type { RunSnapshot, RunStepRow } from "../runs/progress";
 import type { AuditAgentRow, AuditPageData, AuditScanInfo } from "./view";
 import type { AuditFindingRow } from "./view-model";
 
@@ -7,6 +8,7 @@ const APP_ID = "00000000-0000-4000-8000-000000000001";
 const SHA = "3f9c2ab81d0e4f6a7b5c8d9e0a1b2c3d4e5f6a7b";
 
 const finished: AuditScanInfo = {
+  id: "00000000-0000-4000-8000-0000000000a1",
   status: "succeeded",
   stopped: false,
   canRunAgain: true,
@@ -19,7 +21,25 @@ const finished: AuditScanInfo = {
   liveMessage: null,
 };
 
-const running: AuditScanInfo = { ...finished, status: "running", score: null, finishedAt: null, liveStatus: "skipped" };
+// Started 95 s before the server loaded, so the preview shows a believable "time so far".
+const running: AuditScanInfo = { ...finished, status: "running", score: null, finishedAt: null, liveStatus: "skipped", startedAt: new Date(Date.now() - 95_000).toISOString() };
+
+const step = (id: string, position: number, label: string, status: RunStepRow["status"], detail: string | null = null, attempt = 0): RunStepRow => ({ step: id, label, position, status, detail, attempt });
+// Mid-audit: the first checks are done, two AI reviews are working (one is on its second try), the rest are waiting.
+const runningProgress: RunSnapshot = {
+  scan: { status: "running", startedAt: running.startedAt, finishedAt: null },
+  steps: [
+    step("claim", 0, "Getting ready", "done"),
+    step("rules", 1, "Running 9 quick checks", "done", "2 problems found"),
+    step("agent:security", 2, "Security review", "done"),
+    step("agent:rls", 3, "Database access review", "running"),
+    step("agent:performance", 4, "Speed review", "retrying", null, 1),
+    step("agent:ai_cost", 5, "AI cost review", "queued"),
+    step("agent:supabase_config", 6, "Supabase settings review", "queued"),
+    step("live", 7, "Proving findings live", "queued"),
+    step("finish", 8, "Scoring your app", "queued"),
+  ],
+};
 
 const checked = (checkId: string, result: "proven" | "not_reproduced" | "inconclusive", summary: string) => ({ checkId, result, summary, checkedAt: "2026-12-01T09:03:30Z" });
 
@@ -170,12 +190,15 @@ const page = (over: Partial<AuditPageData>): AuditPageData => ({
   agents: allDone,
   findings: FINDINGS,
   findingsTruncated: false,
+  progress: null,
   ...over,
 });
 
 export const AUDIT_FIXTURES = {
   finished: page({}),
-  running: page({ scan: running, agents: [agent("security", "succeeded", 3), agent("rls", "running"), agent("performance", "running"), agent("ai_cost", "queued"), agent("supabase_config", "queued")], findings: FINDINGS.filter((f) => f.detector === "rule") }),
+  running: page({ scan: running, progress: runningProgress, agents: [agent("security", "succeeded", 3), agent("rls", "running"), agent("performance", "running"), agent("ai_cost", "queued"), agent("supabase_config", "queued")], findings: FINDINGS.filter((f) => f.detector === "rule") }),
+  queued: page({ scan: { ...running, startedAt: null }, agents: [], findings: [], progress: { scan: { status: "queued", startedAt: null, finishedAt: null }, steps: runningProgress.steps.map((item) => ({ ...item, status: "queued" as const, detail: null, attempt: 0 })) } }),
+  canceled: page({ scan: { ...finished, status: "canceled", score: null, error: "Stopped by a team member." }, agents: [agent("security", "succeeded", 3), agent("rls", "skipped"), agent("performance", "skipped"), agent("ai_cost", "skipped"), agent("supabase_config", "skipped")], findings: FINDINGS.filter((f) => f.detector === "rule") }),
   "agent-failed": page({ agents: [agent("security", "succeeded", 3), agent("rls", "failed", 0, "The database access check couldn't finish. Try again in a few minutes."), agent("performance", "succeeded", 1), agent("ai_cost", "succeeded", 1), agent("supabase_config", "succeeded", 1)] }),
   "agent-skipped": page({ agents: [agent("security", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran."), agent("rls", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran."), agent("performance", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran."), agent("ai_cost", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran."), agent("supabase_config", "skipped", 0, "AI review isn't switched on yet, so only the rule checks ran.")], findings: FINDINGS.filter((f) => f.detector === "rule") }),
   "low-confidence": page({ findings: [FINDINGS[3]!, FINDINGS[2]!] }),

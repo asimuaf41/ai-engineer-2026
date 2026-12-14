@@ -60,7 +60,7 @@ against their own code. A false alarm costs trust in every other finding; a miss
 
 - Day 17 proves findings live (a real check against the running app), which is what moves a finding from `open` to `proven`.
 - Day 18 fixes findings: the agents stay read-only, and a fix is a separate, approved step.
-- Day 19 makes the audit durable: `runAudit` runs inside `after()` today (page limit 300 seconds), and a durable job removes that limit and the "stopped unexpectedly" case.
+- Day 19 makes the audit durable: `runAudit` ran inside `after()` (page limit 300 seconds), and a durable job removes that limit and the "stopped unexpectedly" case. Done: see ADR 0018.
 - Day 21 prices the free scan from the measured cost per scan (the eval below), not from a guess.
 - Day 22 turns Vibe Notes into the golden set: `evals/audit/vibe-notes.expected.json` is the answer key and must never live in the demo repo (the agents could read it).
 - Customer code snippets are sent to Anthropic to be reviewed. **Anthropic data-retention and training setting: TODO (Asim to fill in the

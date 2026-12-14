@@ -19,6 +19,7 @@ export type ConnectErrorCode =
   | "indexing_unavailable"
   | "index_first"
   | "audit_running"
+  | "audit_start_failed"
   | "unknown";
 
 export type ConnectError = {
@@ -104,6 +105,11 @@ const ERRORS: Record<ConnectErrorCode, Omit<ConnectError, "code">> = {
     title: "An audit is already running",
     body: "We're checking this app right now. It usually takes a few minutes, and you don't need to start it again. Nothing was changed.",
     retry: "none",
+  },
+  audit_start_failed: {
+    title: "We couldn't start the audit",
+    body: "We couldn't start the audit. Please try again. Nothing was changed.",
+    retry: "current",
   },
   unknown: {
     title: "Something went wrong",

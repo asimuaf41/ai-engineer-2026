@@ -4,10 +4,12 @@
 // role in this workspace (the database checks it once more), and the input. Logs carry only error names.
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { approveFix, discardFix, FixChangedError, FixForbiddenError, FixOpeningError } from "@/lib/fix/db";
+import { fixApproved } from "@/inngest/events";
+import { inngest } from "@/inngest/client";
+import { approveFix, discardFix, FixChangedError, FixForbiddenError, FixOpeningError, loadFixToMake, readFixStatus } from "@/lib/fix/db";
 import { openFixPr, refreshPrState } from "@/lib/fix/github/open-pr";
 import type { OpenPrResult } from "@/lib/fix/github/open-pr-core";
-import type { DiscardResult, FixTarget, RefreshActionResult } from "@/lib/fix/view-model";
+import { START_FAILED, type ApproveResult, type DiscardResult, type FixTarget, type RefreshActionResult } from "@/lib/fix/view-model";
 import { ADMIN_ROLES, requireOrg } from "@/lib/orgs";
 import { allowPrRefresh } from "@/lib/search-rate-limit";
 import { SLUG_PATTERN } from "@/lib/slug";
@@ -46,8 +48,24 @@ export async function discardFixAction(slug: string, appId: string, fixId: strin
   return { ok: true };
 }
 
-// "Approve and open pull request". `patchSha256` is the hash of the diff on the person's screen.
-export async function approveAndOpenPr(input: FixTarget & { patchSha256: string }): Promise<OpenPrResult> {
+// Sends the `open-pr` job. The event id is the same every time, so pressing Retry (or a double click) can never start a second job:
+// Inngest drops the same id for 24 hours.
+// The app id comes from the database, not from the page: the job's "one at a time per repo" rule must not depend on what a browser sent.
+async function startOpenPr(org: { id: string }, fixId: string): Promise<ApproveResult> {
+  try {
+    const fix = await loadFixToMake({ orgId: org.id, fixId });
+    if (!fix) return { ok: false, message: "We couldn't find this fix." };
+    await inngest.send(fixApproved.create({ orgId: org.id, appId: fix.appId, fixId }, { id: `fix-approved-${fixId}` }));
+    return { ok: true, started: true };
+  } catch (error) {
+    logName("could not send the open-pr event", error);
+    return { ok: false, needs: "start", message: START_FAILED };
+  }
+}
+
+// "Approve and open pull request". `patchSha256` is the hash of the diff on the person's screen. The pull request is opened by the
+// `open-pr` workflow, so this only saves the approval and starts the job.
+export async function approveAndOpenPr(input: FixTarget & { patchSha256: string }): Promise<ApproveResult> {
   const parsed = Approval.safeParse(input);
   if (!parsed.success) return BAD_REQUEST;
   const { slug, appId, fixId, patchSha256 } = parsed.data;
@@ -65,7 +83,24 @@ export async function approveAndOpenPr(input: FixTarget & { patchSha256: string 
     return { ok: false, message: "This fix can't be approved now. Check its status and try again." };
   }
 
-  const result = await openFixPr({ orgId: org.id, fixId });
+  const result = await startOpenPr(org, fixId);
+  refreshPages(org.slug, appId, fixId);
+  return result;
+}
+
+// "Retry" after "Approved. Starting the PR failed.": sends the SAME event again. Only for a fix that is approved.
+export async function retryStartPr(input: FixTarget): Promise<ApproveResult> {
+  const parsed = Target.safeParse(input);
+  if (!parsed.success) return BAD_REQUEST;
+  const { slug, appId, fixId } = parsed.data;
+
+  const { org, role } = await requireOrg(slug);
+  if (!isAdmin(role)) return { ok: false, message: new FixForbiddenError().message };
+  if ((await readFixStatus({ orgId: org.id, fixId }).catch(() => null)) !== "approved") {
+    refreshPages(org.slug, appId, fixId);
+    return { ok: false, message: "This fix is not waiting to be opened. Refresh the page and check its status." };
+  }
+  const result = await startOpenPr(org, fixId);
   refreshPages(org.slug, appId, fixId);
   return result;
 }

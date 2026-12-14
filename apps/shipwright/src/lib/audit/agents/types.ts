@@ -42,6 +42,7 @@ export type AgentResult = {
   injectionNoticed: boolean;
   summary: string | null; // what the model said in finish(), if it called it
   error?: string; // plain English, safe to show to a member
+  retryAfterS?: number | null; // present only when the provider was busy (429, 5xx...): trying again later can work. null = no hint given
 };
 
 // What the agent needs from outside. The real ones are searchCode (code-index/search.ts) and readLines (audit/db.ts); tests pass in-memory ones.
