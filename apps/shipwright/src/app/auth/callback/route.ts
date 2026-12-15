@@ -28,6 +28,6 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // redirect() works by throwing, so it stays OUTSIDE the try block above.
+  // redirect() works by throwing, so it stays OUTSIDE the try block above
   redirect(signedIn ? landing : "/login?error=oauth_failed");
 }
