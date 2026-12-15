@@ -25,7 +25,7 @@ catalog:
   radix-ui: ^1.8.1
   lucide-react: ^1.60.0
   next-themes: ^0.4.6
-  motion: 14.6.0
+  motion: 15.0.2
   # AI SDK 7 ships patches almost daily: pin exact versions, upgrade on purpose.
   ai: 7.1.4
   # Day 19: durable workflows. Exact version, upgrade on purpose.
