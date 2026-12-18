@@ -1,6 +1,6 @@
 // Runs on (almost) every request, through src/proxy.ts. Two jobs:
 // 1. Keep the sign-in session fresh: Supabase tokens expire, and only here can we write the renewed cookies.
-// 2. Send signed-out visitors to /login, but ONLY for the private areas (/onboarding and /o/*). Public pages never redirect.
+// 2. Send signed-out visitors to /login, but ONLY for the private areas (/onboarding and /o/*). Public pages and /api/v1 never redirect.
 import type { Database } from "@repo/db";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
@@ -8,6 +8,8 @@ import { getSupabasePublicConfig } from "@/lib/env.client";
 import { safeNext } from "@/lib/safe-next";
 
 const PRIVATE = /^\/(?:onboarding|o)(?:\/|$)/;
+// /api/v1 is deliberately NOT private here: it answers for itself (401 { error: "sign_in_required" }), because a redirect to the HTML
+// login page would break the phone. Never add it to PRIVATE.
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });

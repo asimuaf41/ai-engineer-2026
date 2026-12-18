@@ -60,7 +60,9 @@ const loadOrg = cache(async (slug: string): Promise<{ org: Org; role: OrgRole; u
     .eq("orgs.slug", slug)
     .maybeSingle();
   if (error) {
-    console.warn(`[orgs] could not load a workspace: code=${error.code}`);
+    // The message of a database error names the problem ("Invalid API key", "fetch failed"), never a row. One line, 200 characters.
+    const message = (error.message ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+    console.warn(`[orgs] could not load a workspace: code=${error.code} name=${error.name ?? "unknown"} message="${message}"`);
     throw new Error(`Could not load this workspace (database code ${error.code ?? "unknown"}).`);
   }
   const org = one(data?.orgs);

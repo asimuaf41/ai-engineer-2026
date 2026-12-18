@@ -39,7 +39,14 @@ $ARGUMENTS
 6. If the task is a multi-step job (workflow, import, payment, email, PR, sync), the draft MUST
    include a STEPS table: | step | does | writes | if it runs twice | if it fails | founder sees |.
    Never leave "if it runs twice" empty. If you don't know, ASK me (it counts in the 5 questions).
-7. After the prompt, tell me the 3 weakest points of the prompt.
+7. If the task builds or changes a SCREEN (page, panel, card, mobile screen), the draft MUST include:
+   (1) a line "5 SECONDS:" (what the founder understands in 5 seconds),
+   (2) a text wireframe of max 12 lines,
+   (3) a STATES table: | state | when | founder sees | founder can do |.
+   The table must always consider these 8 states: never used, loading, running, empty-good
+   (nothing to do), empty-bad (no results for a filter), partial, error, no access.
+   If a state's "founder sees" is unclear, ASK me (it counts in the 5 questions).
+8. After the prompt, tell me the 3 weakest points of the prompt.
 
 If the notes are empty, ask for them and stop. A good set of notes answers:
 WANT, WHERE, DANGER, NUMBERS, FAIL, TEST.

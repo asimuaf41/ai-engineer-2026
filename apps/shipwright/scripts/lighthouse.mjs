@@ -12,6 +12,7 @@ import desktopConfig from "lighthouse/core/config/desktop-config.js";
 const PAGES = [
   { path: "/", performance: 90, seo: 95 },
   { path: "/demo", performance: 90, seo: 95 },
+  { path: "/sample-report", performance: 90, seo: 95 },
   { path: "/ask", performance: 85, seo: 95 },
   { path: "/dashboard", performance: 80, seo: null },
 ];

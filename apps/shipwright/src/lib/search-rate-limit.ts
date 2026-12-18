@@ -76,3 +76,7 @@ export const allowAiFix = (appId: string): Promise<WindowResult> => allow(`rl:fi
 
 // "Refresh" on a pull request asks GitHub, so once every 10 seconds per fix is plenty.
 export const allowPrRefresh = (orgId: string, fixId: string): Promise<WindowResult> => allow(`rl:fixpr:${orgId}:${fixId}`, 1, 10);
+
+// The report API (/api/v1/apps/:appId/report): 60 a minute per person. Web and phone share the same allowance.
+export const REPORTS_PER_MINUTE = 60;
+export const allowReport = (userId: string): Promise<WindowResult> => allow(`rl:report:${userId}`, REPORTS_PER_MINUTE);

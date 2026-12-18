@@ -508,10 +508,37 @@ if (!AUDIT_TEST_FILE.test(relative)) {
   }
 }
 
+// Rule 20: Founder report (Day 20). The report is read as the calling user (RLS is the guard), server pages call getReport() and not our own API,
+// and the score is read from the report, never recomputed in the UI. Comments and test files are ignored.
+const REPORT_CODE_FILE = /^apps\/shipwright\/src\/(?:app\/api\/v1|lib\/report)\/.+\.tsx?$/;
+const SERVER_PAGE_FILE = /^apps\/shipwright\/src\/app\/(?:.+\/)?(?:page|layout)\.tsx$/;
+const SCORE_UI_FILE = /^(?:apps\/shipwright\/src\/components\/report|apps\/mobile\/src)\/.+\.tsx?$/;
+// Day 11 swipe-triage demo (Issues tab), not the report. It scores its own local list on purpose.
+const TRIAGE_DEMO_FILE = "apps/mobile/src/lib/triage-store.tsx";
+const ADMIN_CLIENT = /\bcreateAdminClient\b|["'][^"']*supabase\/admin["']/;
+const OWN_API_PATH = /\/api\/v1\b/;
+const PRODUCTION_SCORE_CALL = /\bproductionScore\s*\(/;
+
+if (!AUDIT_TEST_FILE.test(relative)) {
+  const report = stripComments(text);
+  if (REPORT_CODE_FILE.test(relative) && ADMIN_CLIENT.test(report)) {
+    problems.push("The report is read as the calling user. RLS is the guard (Day 20).");
+  }
+  if (SERVER_PAGE_FILE.test(relative) && OWN_API_PATH.test(report)) {
+    problems.push("Server components call getReport() directly, not our own API.");
+  }
+  if (SCORE_UI_FILE.test(relative) && relative !== TRIAGE_DEMO_FILE && PRODUCTION_SCORE_CALL.test(report)) {
+    problems.push("The score comes from the report (scans.score). Don't recompute it in the UI.");
+  }
+}
+
 if (SHARED_FILE.test(relative)) {
   const sharedDir = path.posix.dirname(relative);
+  // Exactly one package is allowed: "zod". The report contract (ReportV1) is a Zod schema shared by web and phone,
+  // and the phone has had zod since Day 12. Anything else (react, next, node:*, an SDK) still breaks the phone bundle.
   const staysInside = (spec) =>
-    spec.startsWith(".") && `${path.posix.normalize(path.posix.join(sharedDir, spec))}/`.startsWith("packages/ai/src/shared/");
+    spec === "zod" ||
+    (spec.startsWith(".") && `${path.posix.normalize(path.posix.join(sharedDir, spec))}/`.startsWith("packages/ai/src/shared/"));
   if ([...text.matchAll(IMPORT_SPECIFIER)].some((match) => !staysInside(match[1]))) {
     problems.push("shared must stay pure TypeScript (web, server and React Native).");
   }

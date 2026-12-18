@@ -57,7 +57,7 @@ test("/robots.txt and /sitemap.xml return 200", async ({ request }) => {
 });
 
 // We eat our own cooking: the scanner we point at our customers' sites, pointed at ours.
-const PUBLIC_PAGES = ["/", "/pricing", "/login", "/demo", "/ask"];
+const PUBLIC_PAGES = ["/", "/pricing", "/login", "/demo", "/sample-report", "/ask"];
 
 test("our own bundle has no secret key", async ({ baseURL }) => {
   test.setTimeout(60_000); // a cold deployed site can take a while

@@ -4,4 +4,6 @@ export * from "./ask";
 export * from "./demo-issues";
 export * from "./demo-report";
 export * from "./issue";
+export * from "./report";
+export * from "./report-summary";
 export * from "./score";

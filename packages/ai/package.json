@@ -10,6 +10,7 @@
     "./chat": "./src/chat.ts",
     "./scripted-model": "./src/scripted-model.ts",
     "./shared": "./src/shared/index.ts",
+    "./shared/report-summary": "./src/shared/report-summary.ts",
     "./audit-model": "./src/audit-model.ts",
     "./audit-options": "./src/audit-options.ts"
   },
@@ -20,7 +21,8 @@
     "@ai-sdk/anthropic": "catalog:",
     "@ai-sdk/provider": "catalog:",
     "@anthropic-ai/sdk": "catalog:",
-    "ai": "catalog:"
+    "ai": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
