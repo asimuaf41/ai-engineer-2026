@@ -1,11 +1,13 @@
-import { DEMO_ISSUES } from "@repo/ai/shared";
+import { DEMO_ISSUES, type Severity } from "@repo/ai/shared";
 import { Link, Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { SeverityBadge } from "@/components/severity-badge";
 import { WithExpertPill } from "@/components/with-expert-pill";
 import { WEB_URL } from "@/lib/env";
-import { CATEGORY_LABEL, STATUS_LABEL } from "@/lib/labels";
+import { AREA_LABEL, CATEGORY_LABEL, STATUS_LABEL } from "@/lib/labels";
+import { getLastReport } from "@/lib/report";
+import { placeLabel } from "@/lib/report-format";
 import { useIssueStatus } from "@/lib/triage-store";
 
 function InfoCard({ heading, body }: { heading: string; body: string }) {
@@ -19,12 +21,23 @@ function InfoCard({ heading, body }: { heading: string; body: string }) {
   );
 }
 
+// What this screen draws. A Day 11 demo issue has everything (and can be triaged); a problem that only exists in the report has the
+// report's own words: no "How to fix" text, and nothing to triage.
+type View_ = { id: string; severity: Severity; title: string; file: string; summary: string; fix: string | null; meta: string; triage: boolean };
+
 export default function IssueDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const issue = DEMO_ISSUES.find((item) => item.id === id);
+  const demo = DEMO_ISSUES.find((item) => item.id === id);
+  const fromReport = demo ? undefined : getLastReport()?.open.find((item) => item.id === id);
   const status = useIssueStatus(id);
   const router = useRouter();
   const [openFailed, setOpenFailed] = useState(false);
+
+  const issue: View_ | undefined = demo
+    ? { id: demo.id, severity: demo.severity, title: demo.title, file: demo.file, summary: demo.summary, fix: demo.fix, meta: `${CATEGORY_LABEL[demo.category]} · ${STATUS_LABEL[status ?? demo.status]}`, triage: true }
+    : fromReport
+      ? { id: fromReport.id, severity: fromReport.severity, title: fromReport.title, file: placeLabel(fromReport), summary: fromReport.summary, fix: null, meta: `${AREA_LABEL[fromReport.area]} · Open`, triage: false }
+      : undefined;
 
   if (!issue) {
     return (
@@ -52,19 +65,17 @@ export default function IssueDetail() {
       <View className="gap-3">
         <View className="flex-row items-center justify-between gap-2">
           <SeverityBadge severity={issue.severity} />
-          <Text className="text-xs text-muted-foreground">
-            {`${CATEGORY_LABEL[issue.category]} · ${STATUS_LABEL[status ?? issue.status]}`}
-          </Text>
+          <Text className="text-xs text-muted-foreground">{issue.meta}</Text>
         </View>
         <Text accessibilityRole="header" className="text-2xl font-bold text-foreground">
           {issue.title}
         </Text>
-        <Text className="text-sm text-muted-foreground">{issue.file}</Text>
-        {status === "escalated" ? <WithExpertPill /> : null}
+        {issue.file ? <Text className="text-sm text-muted-foreground">{issue.file}</Text> : null}
+        {issue.triage && status === "escalated" ? <WithExpertPill /> : null}
       </View>
 
       <InfoCard heading={"What's wrong"} body={issue.summary} />
-      <InfoCard heading="How to fix it" body={issue.fix} />
+      {issue.fix ? <InfoCard heading="How to fix it" body={issue.fix} /> : null}
 
       <Pressable
         accessibilityRole="button"
@@ -78,6 +89,7 @@ export default function IssueDetail() {
       >
         <Text className="text-base font-semibold text-primary-foreground">Open in web dashboard</Text>
       </Pressable>
+      {issue.triage ? (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Triage"
@@ -88,6 +100,7 @@ export default function IssueDetail() {
       >
         <Text className="text-base font-semibold text-foreground">Triage</Text>
       </Pressable>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Ask about this issue"

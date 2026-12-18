@@ -43,6 +43,23 @@ non-engineer can use.
 | SEO pages | 23–24 | Public pages point to the free scan; TODO: how many pages |
 | Guardian on every push, launch | 25 | A push to main triggers a check and an alert; the site is live |
 
+## Founder report
+
+The founder opens an app and, in 5 seconds, knows the score, whether it is getting better, and the worst open problem.
+
+**5 seconds:** "My app is 80/100, up 23 since last audit, and the worst problem is the Stripe webhook."
+
+The score is 100 minus points for each open problem: critical 25, high 12, medium 6, low 2 (never below 0). "Why not 100?" lists the biggest ones, and the points add up to the gap.
+
+| Score | Band | Meaning |
+|-------|------|---------|
+| none (never audited) | Not checked yet | Unknown, not bad. No ring and never a `0`; one action: run the first audit |
+| under 50 | Risky | Fix the worst problems first |
+| 50 to 84 | Needs work | Real problems are open |
+| 85 and up | Ready | Safe to launch; keep watching |
+
+Web and phone read the same report (`/api/v1`, `ReportV1`). Decision: ADR 0020.
+
 ## Non-goals (v1)
 
 | We will not... | Why |

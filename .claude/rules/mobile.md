@@ -18,7 +18,8 @@ paths: ["apps/mobile/**"]
 6. **Import `global.css` once, in `src/app/_layout.tsx`.** Never in an index file: it breaks fast refresh.
 7. **Only `@repo/ai/shared` and `@repo/ui` CSS.** Never the `@repo/ai` root or its other subpaths (server code
    breaks the phone bundle), and never `@repo/ui` components. `shared` must stay pure TypeScript: a change there
-   changes web and phone together. A hook enforces this.
+   changes web and phone together. It may import only relative files and `zod` (the report contract is a Zod schema; the phone
+   has had zod since Day 12). A hook enforces this.
 8. **Only `EXPO_PUBLIC_*` env vars, and they are public.** Anyone can read them from the app. No secrets, no keys.
 9. **Phone UI basics.** Lists use `FlatList`, not `map` in a `ScrollView`. Every string is inside `<Text>`.
    Buttons get `accessibilityRole`, a label and `hitSlop`. `web.output: "single"` is only a browser preview; the

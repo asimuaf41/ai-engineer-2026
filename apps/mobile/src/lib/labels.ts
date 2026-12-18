@@ -1,4 +1,4 @@
-import type { Category, Severity } from "@repo/ai/shared";
+import type { Category, ReportV1, Severity } from "@repo/ai/shared";
 import type { TriageStatus } from "@/lib/triage-types";
 
 // Same words as the web dashboard. Copied here because the web labels live inside apps/shipwright.
@@ -28,4 +28,12 @@ export const STATUS_LABEL: Record<TriageStatus, string> = {
   snoozed: "Snoozed",
   dismissed: "Dismissed",
   escalated: "Escalated",
+};
+
+// The report's areas, in the same words as the web filter chips (Security, Database, Speed, AI cost).
+export const AREA_LABEL: Record<ReportV1["open"][number]["area"], string> = {
+  security: "Security",
+  rls: "Database",
+  performance: "Speed",
+  ai_cost: "AI cost",
 };

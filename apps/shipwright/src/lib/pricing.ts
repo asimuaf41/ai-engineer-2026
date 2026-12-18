@@ -21,6 +21,8 @@ export type Plan = {
 };
 
 const SAMPLE_REPORT = { label: "See a sample report", href: "/demo" } as const;
+// The Free scan card shows the full dashboard with fake data (the static /sample-report page).
+const SAMPLE_DASHBOARD = { label: "See a sample report", href: "/sample-report" } as const;
 
 // The first three ids match the `plan` column in the database.
 export const PLANS = [
@@ -35,7 +37,7 @@ export const PLANS = [
       "All finding titles",
       "Full detail and proof for the top 3",
     ],
-    cta: SAMPLE_REPORT,
+    cta: SAMPLE_DASHBOARD,
   },
   {
     id: "fix_pack",

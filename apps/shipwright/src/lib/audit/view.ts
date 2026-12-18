@@ -4,7 +4,8 @@ import type { createClient } from "@/lib/supabase/server";
 import { canStartFix, isLiveFix, patchCovers, sharesOnePatch } from "../fix/plan";
 import type { FixMethod, FixStatus } from "../fix/types";
 import { hasLiveCheck } from "../live/checks";
-import { toScanStatus, toStepStatus, type RunSnapshot } from "../runs/progress";
+import type { RunSnapshot } from "../runs/progress";
+import { loadScanSnapshot } from "../runs/snapshot";
 import { AREAS } from "./catalog";
 import { canRunAgain, isStopped } from "./stale";
 import { SEVERITIES, quoteFromEvidence, stripInvisible, type AgentStatus, type AuditFindingRow, type Confidence, type Detector, type FindingStatus, type FixSummary, type LiveCheckResult, type LiveStatus } from "./view-model";
@@ -110,15 +111,7 @@ export async function loadAuditPage(args: { db: Db; slug: string; orgId: string;
   }
 
   // The first picture of the live card, read here so the page is right on the first paint and after a reload.
-  let progress: RunSnapshot | null = null;
-  if (scanRow && (scanRow.status === "queued" || scanRow.status === "running")) {
-    const steps = await db.from("run_steps").select("step, label, position, status, detail, attempt").eq("org_id", orgId).eq("scan_id", scanRow.id).order("position", { ascending: true });
-    if (steps.error) throw new Error(`Could not read the steps (code ${steps.error.code}).`);
-    progress = {
-      scan: { status: toScanStatus(scanRow.status), startedAt: scanRow.started_at, finishedAt: scanRow.finished_at },
-      steps: steps.data.map((step) => ({ step: step.step, label: step.label, position: step.position, status: toStepStatus(step.status), detail: step.detail, attempt: step.attempt })),
-    };
-  }
+  const progress: RunSnapshot | null = scanRow && (scanRow.status === "queued" || scanRow.status === "running") ? await loadScanSnapshot(db, orgId, scanRow) : null;
 
   const findings: AuditFindingRow[] = findingsResult.data.flatMap((row) => {
     const area = AREAS.find((candidate) => candidate === row.area);

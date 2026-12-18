@@ -73,8 +73,12 @@ export type SearchHit = {
 const db = () => createAdminClient();
 const server = () => createAdminClient().schema("server");
 
-function fail(operation: string, error: { code?: string } | null): never {
-  console.warn(`[code-index] ${operation} failed: code=${error?.code ?? "unknown"}`);
+// What we log about a failed database call: its code, its error name and its message (cut to 200 characters, one line). A database
+// error message names the problem ("Invalid API key", "fetch failed", "relation ... does not exist"), not the customer's rows, and a
+// token is never part of it. Without this, "code=unknown" hides the real cause.
+function fail(operation: string, error: { code?: string; name?: string; message?: string } | null): never {
+  const message = (error?.message ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  console.warn(`[code-index] ${operation} failed: code=${error?.code ?? "unknown"} name=${error?.name ?? "unknown"} message="${message}"`);
   throw new CodeIndexError(operation, error?.code);
 }
 

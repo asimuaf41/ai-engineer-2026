@@ -11,6 +11,7 @@
     "lh:desktop": "node scripts/lighthouse.mjs --desktop",
     "test:e2e": "playwright test -c playwright.e2e.config.ts",
     "smoke": "playwright test",
+    "check:demo-report": "tsx scripts/check-demo-report.ts",
     "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.ts\"",
     "demo:record": "node scripts/record-demo.mjs",
     "dev:inngest": "npx --ignore-scripts=false inngest-cli@1.53.0 dev -u http://localhost:3000/api/inngest",

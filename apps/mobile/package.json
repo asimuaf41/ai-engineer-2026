@@ -44,7 +44,8 @@
     "check-types": "node scripts/sync-tokens.mjs --check && tsc --noEmit",
     "lint": "expo lint",
     "tokens": "node scripts/sync-tokens.mjs",
-    "tokens:check": "node scripts/sync-tokens.mjs --check"
+    "tokens:check": "node scripts/sync-tokens.mjs --check",
+    "test": "pnpm --filter shipwright exec tsx --test ../mobile/src/lib/report-client.test.ts"
   },
   "private": true
 }

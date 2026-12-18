@@ -2,13 +2,11 @@ import { describeAskError, describeAskResponse } from "@repo/ai/shared";
 import type { AskError, AskMetadata, AskQuota, AskUITools } from "@repo/ai/shared";
 import { APICallError, DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
-import Constants from "expo-constants";
 import { fetch as expoFetch } from "expo/fetch";
 import { apiUrl } from "@/lib/api-url";
+import { clientName } from "@/lib/client-name";
 
 export type AskMessage = UIMessage<AskMetadata, never, AskUITools>;
-
-const clientName = () => `mobile/${Constants.expoConfig?.version ?? "unknown"}`;
 
 export function createAskTransport() {
   return new DefaultChatTransport<AskMessage>({

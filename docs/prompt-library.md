@@ -13,6 +13,7 @@ You bring the knowledge (what is dangerous, what "done" means). The AI brings th
 1. NOTES      6 rough bullets (want, where, danger, numbers, fail, test)
 2. DRAFT      /draft-prompt <notes> → answer its questions
 2b. STEP TABLE multi-step job? fill the STEPS table; never leave "if it runs twice" empty   ← new
+2c. STATE TABLE a screen? add "5 SECONDS:", a wireframe (max 12 lines) and the STATES table   ← new
 3. CHECK      the 5 checks below
 4. PRE-MORTEM /premortem → add the 2–3 best new RULES or PROOF lines   ← new
 5. RUN        paste into a NEW Claude Code session
@@ -60,6 +61,51 @@ Each bug with the line that stops it:
                                   → RULE: key "followup:<user_id>"; re-read unsubscribed_at right before sending.
 ```
 
+### Step 2c: the screen-state table
+
+> TODO: this example is drafted by hand; the course's Day 20 Part P is not in this repo. Compare it before relying on it.
+
+For a screen (page, panel, card, mobile screen), the draft must hold three things:
+a "5 SECONDS:" line, a text wireframe of max 12 lines, and a STATES table.
+Cover all 8 states: never used, loading, running, empty-good (nothing to do),
+empty-bad (no results for a filter), partial, error, no access.
+If you don't know what the founder sees in a state, that is the bug. Ask; never guess.
+
+Example: the Issues list.
+
+```
+5 SECONDS: "I have 3 open problems; 1 is critical."
+
++--------------------------------------------+
+| Issues            [Severity v] [Status v]  |
+| 3 open · 1 critical                        |
+|--------------------------------------------|
+| ! Orders table has no RLS        critical  |
+| . Missing index on orders.user   medium    |
+| . Key in client bundle           medium    |
++--------------------------------------------+
+```
+
+```
+| state      | when                        | founder sees                      | founder can do          |
+|------------|-----------------------------|-----------------------------------|-------------------------|
+| never used | no scan has ever run        | "No scan yet" + Run first scan    | run a scan              |
+| loading    | list is being fetched       | 3 skeleton rows                   | wait                    |
+| empty-good | scan done, 0 open issues    | "No open issues" + date of scan   | run again               |
+| empty-bad  | filter matches nothing      | "No issues match" ← bug 1         | clear filters           |
+| error      | the fetch fails             | "No open issues" ← bug 2          | nothing                 |
+| no access  | user is not in the workspace| "Not found" page                  | go to their workspace   |
+```
+
+Each bug with the line that stops it:
+
+```
+1. A filter with no match shows the same "No open issues" as a clean app → the founder thinks the app is safe.
+                                  → RULE: empty-bad says "No issues match" + a "Clear filters" button; empty-good never shows when a filter is on.
+2. A failed fetch falls through to the empty list → the founder thinks there is nothing wrong.
+                                  → RULE: error is its own state: message + "Try again"; never render an empty list on error.
+```
+
 ### The 6 note questions
 
 Answer each in a few words. Bad English is fine.
@@ -92,7 +138,14 @@ My rough notes:
 6. If the task is a multi-step job (workflow, import, payment, email, PR, sync), the draft MUST
    include a STEPS table: | step | does | writes | if it runs twice | if it fails | founder sees |.
    Never leave "if it runs twice" empty. If you don't know, ASK me (it counts in the 5 questions).
-7. After the prompt, tell me the 3 weakest points of the prompt.
+7. If the task builds or changes a SCREEN (page, panel, card, mobile screen), the draft MUST include:
+   (1) a line "5 SECONDS:" (what the founder understands in 5 seconds),
+   (2) a text wireframe of max 12 lines,
+   (3) a STATES table: | state | when | founder sees | founder can do |.
+   The table must always consider these 8 states: never used, loading, running, empty-good
+   (nothing to do), empty-bad (no results for a filter), partial, error, no access.
+   If a state's "founder sees" is unclear, ASK me (it counts in the 5 questions).
+8. After the prompt, tell me the 3 weakest points of the prompt.
 ```
 
 ### The 5 checks (before you press Enter)

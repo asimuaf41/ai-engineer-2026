@@ -1,19 +1,11 @@
 import { ImageResponse } from "next/og";
+import { OG_COLOR } from "@/lib/og-colors";
 
 export const alt = "Shipwright: your AI-built app, production-ready.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-// next/og draws the image itself, so it can't read our CSS variables. These hex values are our dark
-// tokens from packages/ui/src/styles/globals.css, converted from oklch. Keep them in sync by hand.
-const COLOR = {
-  background: "#090a0e",
-  foreground: "#f4f5f7",
-  muted: "#9da2ab",
-  brand: "#7a9eff",
-  critical: "#fd736d",
-  success: "#5fce8c",
-};
+const COLOR = OG_COLOR;
 
 // Satori (the renderer) only understands inline styles, and every div with children needs display: "flex".
 function Pill({ label, color }: { label: string; color: string }) {
