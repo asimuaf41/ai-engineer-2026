@@ -7,6 +7,7 @@ import "server-only";
 import type { Json } from "@repo/db";
 import { z } from "zod";
 import { AuditAlreadyRunningError } from "@/lib/audit/db";
+import { billingErrorFor } from "@/lib/billing/errors";
 import type { RunKind, StepDef, StepResult, StepUpdate } from "@/lib/runs/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -42,6 +43,9 @@ export class RunForbiddenError extends Error {
 const MEMBER_CHECKED = new Set(["cancel"]);
 
 function mapRunError(operation: string, error: { code?: string }): Error {
+  // Plan gate (SWB01, SWB02) and billing faults: one shared mapping, so a fix and an audit say the same thing.
+  const billing = billingErrorFor("audit", error.code);
+  if (billing) return billing;
   switch (error.code) {
     case "SWA01":
       return new AuditAlreadyRunningError();
@@ -79,7 +83,8 @@ export async function queueScan(input: {
   kind?: string;
   trigger?: string;
 }): Promise<string> {
-  const { data, error } = await server().rpc("queue_scan", {
+  // The gated door: it checks the plan and the audit limit first (SWB01, SWB02), then does what queue_scan does.
+  const { data, error } = await server().rpc("gated_queue_scan", {
     p_org_id: input.orgId,
     p_app_id: input.appId,
     p_index_id: input.indexId,

@@ -17,3 +17,7 @@ export const fixEventSchema = z.object({ orgId: z.uuid(), appId: z.uuid(), fixId
 export const fixRequested = eventType("fix/requested", { schema: fixEventSchema });
 // A person approved the exact diff (approve_fix): open the pull request.
 export const fixApproved = eventType("fix/approved", { schema: fixEventSchema });
+
+// Weekly digest (Day 20 level-up). One event per org per ISO week, sent by the Monday cron with the fixed id digest-<orgId>-<isoWeek>.
+export const digestOrgSchema = z.object({ orgId: z.uuid(), isoWeek: z.string().regex(/^[0-9]{4}-W[0-9]{2}$/) });
+export const digestOrgRequested = eventType("digest/org.requested", { schema: digestOrgSchema });

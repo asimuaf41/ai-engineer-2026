@@ -19,6 +19,9 @@ import type { FixAgentFinding } from "../src/lib/fix/agent/prompt";
 import { migrations } from "../src/lib/audit/rules/test-inputs";
 import { buildFix } from "../src/lib/fix/build-fix";
 import type { FixChecks, FixNote } from "../src/lib/fix/types";
+import { printSupabaseHost } from "../src/lib/env-host";
+
+printSupabaseHost();
 
 // The database modules check the server keys as soon as they load, so they are imported only for --finding: --offline needs no keys.
 async function isLocalDatabase(): Promise<boolean> {

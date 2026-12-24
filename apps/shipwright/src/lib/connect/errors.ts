@@ -20,6 +20,9 @@ export type ConnectErrorCode =
   | "index_first"
   | "audit_running"
   | "audit_start_failed"
+  | "needs_plan"
+  | "audit_limit"
+  | "paid_plan"
   | "unknown";
 
 export type ConnectError = {
@@ -106,10 +109,25 @@ const ERRORS: Record<ConnectErrorCode, Omit<ConnectError, "code">> = {
     body: "We're checking this app right now. It usually takes a few minutes, and you don't need to start it again. Nothing was changed.",
     retry: "none",
   },
+  paid_plan: {
+    title: "An app here still has something paid for",
+    body: "Disconnecting would delete the app and the plan you paid for. Nothing was changed. For Guardian, cancel it in Manage billing and wait until it ends. A Fix Pack ends by itself after 30 days, and paid Expert work ends when it is marked done.",
+    retry: "none",
+  },
   audit_start_failed: {
     title: "We couldn't start the audit",
     body: "We couldn't start the audit. Please try again. Nothing was changed.",
     retry: "current",
+  },
+  needs_plan: {
+    title: "This needs a paid plan",
+    body: "This part of Shipwright is part of Guardian (and fixes also come with a Fix Pack). Nothing was changed.",
+    retry: "none",
+  },
+  audit_limit: {
+    title: "You have used your audits for now",
+    body: "The free plan includes one audit every 7 days, and paid plans have a daily limit. Nothing was changed. Try again later.",
+    retry: "none",
   },
   unknown: {
     title: "Something went wrong",

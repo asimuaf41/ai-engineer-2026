@@ -12,6 +12,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { createAdminClient } from "../src/lib/supabase/admin";
+import { printSupabaseHost } from "../src/lib/env-host";
+
+printSupabaseHost();
 
 const ok = (label: string, detail = "") => console.log(`  ok    ${label}${detail ? `  ${detail}` : ""}`);
 const bad = (label: string, detail = "") => console.log(`  FAIL  ${label}${detail ? `  ${detail}` : ""}`);

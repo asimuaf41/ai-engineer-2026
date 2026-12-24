@@ -1,8 +1,23 @@
 # Shipwright: pricing (v1 hypothesis)
 
 The plans live in code at `apps/shipwright/src/lib/pricing.ts`. Change them there first, then update this page.
-Until launch every plan button goes to the sample report (/demo). The mobile app never sells (store rules); it only
-links to the web.
+The Fix Pack and Guardian buttons start a real Stripe Checkout (test mode until launch). The mobile app never sells (store rules): it shows
+the plan, with no price and no link to buy.
+
+## Live in test mode on Day 21
+
+What the product enforces today. The limits are checked by the database, not by the page.
+
+| Plan | Audits | Fix PRs | Push audits |
+|---|---|---|---|
+| Free | 1 per app per 7 days (failed ones don't count) | ❌ (manual steps only) | ❌ |
+| Fix Pack ($149 once) | up to 20/day for 30 days | ✅ start a fix for that app, 30 days | ❌ |
+| Guardian ($39/mo) | up to 20/day | ✅ | not built yet (Day 25) |
+| Expert (quoted) | – | you do it | – |
+
+Guardian is also sold yearly at $390 (2 months free). The table further down is the v1 offer and its reasoning; some of what it lists
+(audit on every push, weekly re-scan, alerts, 3 seats) is not built yet. Two limits there are not enforced yet either:
+the 10 fix PRs of a Fix Pack, and "top 3 in full detail" on Free.
 
 ## How we price
 
@@ -38,6 +53,6 @@ Filled on Day 22, when we have real numbers. Rule: the price must stay well abov
 
 ## Open items
 
-- Day 21: add the Stripe price ids to `pricing.ts` (Guardian also needs a yearly price).
+- Done on Day 21: Stripe prices are looked up by versioned keys (`lib/billing/catalog.ts`), and Guardian has a yearly price.
 - Day 22: fill the cost table above.
 - After the interviews: keep or change each number.

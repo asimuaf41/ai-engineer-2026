@@ -16,6 +16,7 @@ import { tracked, type TrackDeps } from "@/lib/runs/tracked";
 import type { StepDef } from "@/lib/runs/types";
 import { inngest } from "@/inngest/client";
 import { fixApproved, fixEventSchema, fixRequested } from "@/inngest/events";
+import { stopIfBillingBlock } from "@/inngest/billing-stop";
 import { nudgeRun } from "@/inngest/nudge";
 
 export const MAKE_STEPS: StepDef[] = [
@@ -89,6 +90,7 @@ export const makeFixWorkflow = inngest.createFunction(
         }
         return { ended: result.status };
       } catch (error) {
+        stopIfBillingBlock(error); // a plan or limit refusal: retrying can't change it
         if (current) await deps.setStep(current, "retrying", "Trying again");
         throw error;
       }

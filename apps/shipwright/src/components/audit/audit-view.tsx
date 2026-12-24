@@ -7,6 +7,7 @@ import { ConnectAlert } from "@/components/connect/connect-alert";
 import { IndexButton } from "@/components/connect/index-button";
 import type { FormAction } from "@/components/connect/types";
 import { RunProgress } from "@/components/runs/run-progress";
+import { LocalDate } from "@/components/billing/local-date";
 import { connectErrorFor } from "@/lib/connect/errors";
 import { formatUtc, shortSha } from "@/lib/code-index/view-data";
 import type { AuditPageData } from "@/lib/audit/view";
@@ -27,7 +28,7 @@ const WHAT_WE_CHECK = [
 
 // The whole Audit page, drawn from plain data (the real page reads it as the signed-in person; the design preview uses fake data).
 // Nothing in here fetches anything. Owners and admins get the Run button; every member can read and dismiss.
-export function AuditView({ data, errorValue, start, stop, setStatus, askExpert, recheck, makeFix, preview = false }: { preview?: boolean; stop: StopAction; makeFix: FixAction; data: AuditPageData; errorValue?: unknown; start: FormAction; setStatus: StatusAction; askExpert: ExpertAction; recheck: RecheckAction }) {
+export function AuditView({ data, errorValue, nextFreeAuditAt = null, start, stop, setStatus, askExpert, recheck, makeFix, preview = false }: { preview?: boolean; stop: StopAction; makeFix: FixAction; data: AuditPageData; errorValue?: unknown; nextFreeAuditAt?: string | null; start: FormAction; setStatus: StatusAction; askExpert: ExpertAction; recheck: RecheckAction }) {
   const { scan } = data;
   const active = scan !== null && (scan.status === "running" || scan.status === "queued") && !scan.stopped;
   const finished = scan !== null && scan.status === "succeeded";
@@ -120,6 +121,18 @@ export function AuditView({ data, errorValue, start, stop, setStatus, askExpert,
       </header>
 
       {error ? <ConnectAlert error={error} retryHref={null} /> : null}
+      {error && (error.code === "needs_plan" || error.code === "audit_limit") ? (
+        <p className="-mt-3 text-sm text-muted-foreground">
+          {error.code === "audit_limit" && nextFreeAuditAt ? (
+            <>
+              Your next free audit is on <LocalDate iso={nextFreeAuditAt} />.{" "}
+            </>
+          ) : null}
+          <Link href={`/o/${data.slug}/apps/${data.appId}/billing`} className="underline underline-offset-4">
+            See plans for this app
+          </Link>
+        </p>
+      ) : null}
 
       {scan === null ? (
         <section className="flex flex-col items-start gap-4 rounded-2xl border bg-card p-4 sm:p-6" aria-labelledby="first-audit">

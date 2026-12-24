@@ -26,5 +26,5 @@ export async function demoRecheck(): Promise<RecheckResult> {
 }
 
 export async function demoMakeFix(): Promise<FixActionResult> {
-  return { ok: false, message: "This is a preview: no fix is made here." };
+  return { ok: false, error: "failed", message: "This is a preview: no fix is made here." };
 }

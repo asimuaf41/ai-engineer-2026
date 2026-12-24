@@ -4,6 +4,8 @@ import { Linking, Pressable, ScrollView, Switch, Text, View } from "react-native
 import { Uniwind, useCSSVariable, useUniwind } from "uniwind";
 import { ScreenTitle } from "@/components/screen-title";
 import { asColor } from "@/lib/colors";
+import { PLAN_MANAGED_TEXT } from "@/lib/labels";
+import { DEMO_APP, PLAN_NAME } from "@/lib/plan";
 import { useHaptics, useTriageActions } from "@/lib/triage-store";
 
 type ThemeChoice = "system" | "light" | "dark";
@@ -106,6 +108,15 @@ export default function Settings() {
               </Pressable>
             );
           })}
+        </View>
+      </View>
+
+      <View className="gap-2">
+        <SectionTitle>Plan</SectionTitle>
+        <View accessible accessibilityLabel={`${DEMO_APP.name} plan: ${PLAN_NAME[DEMO_APP.plan]}. ${PLAN_MANAGED_TEXT}`} className="gap-1 rounded-xl border border-border bg-card p-4">
+          <Text className="text-xs text-muted-foreground">{DEMO_APP.name}</Text>
+          <Text className="text-base font-semibold text-card-foreground">{PLAN_NAME[DEMO_APP.plan]}</Text>
+          <Text className="text-sm text-muted-foreground">{PLAN_MANAGED_TEXT}</Text>
         </View>
       </View>
 

@@ -7,6 +7,7 @@ import "server-only";
 import type { Json } from "@repo/db";
 import { z } from "zod";
 import { quoteFromEvidence } from "@/lib/audit/view-model";
+import { billingErrorFor } from "@/lib/billing/errors";
 import { isLiveFix, patchCovers } from "@/lib/fix/plan";
 import type { FixChecks, FixDraft, FixEdit, FixMethod, FixNote, FixStatus } from "@/lib/fix/types";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -70,6 +71,9 @@ export class FixForbiddenError extends Error {
 const ROLE_CHECKED = new Set(["start", "approve", "discard"]);
 
 function mapFixError(operation: string, error: { code?: string }): Error {
+  // Plan gate (SWB01) and billing faults: one shared mapping, so a fix and an audit say the same thing.
+  const billing = billingErrorFor("fix", error.code);
+  if (billing) return billing;
   switch (error.code) {
     case "SWF01":
       return new FixAlreadyActiveError();
@@ -97,7 +101,8 @@ function toJson(value: unknown): Json {
 // Starts a fix for one open or proven finding and returns the fix id. Owners and admins only. A fix stuck in "generating" for 10
 // minutes is failed first, so a crashed run never blocks a new one.
 export async function startFix(input: { orgId: string; findingId: string; method: FixMethod; userId: string }): Promise<string> {
-  const { data, error } = await server().rpc("start_fix", {
+  // The gated door: it checks the app's plan first (SWB01 = needs a Fix Pack or Guardian), then does what start_fix does.
+  const { data, error } = await server().rpc("gated_start_fix", {
     p_org_id: input.orgId,
     p_finding_id: input.findingId,
     p_method: input.method,

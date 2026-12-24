@@ -14,6 +14,8 @@ import { recordAudit } from "@/lib/audit";
 import { AUDIT_STEPS } from "@/lib/audit/audit-steps";
 import { AREAS } from "@/lib/audit/catalog";
 import { AuditAlreadyRunningError } from "@/lib/audit/db";
+import { getAppBilling } from "@/lib/billing/billing";
+import { AuditLimitError, BillingFailedError, NeedsPlanError, auditLimitResult, billingFailedResult, needsPlanResult, type AuditLimitResult, type BillingFailedResult, type NeedsPlanResult } from "@/lib/billing/errors";
 import type { StopResult } from "@/lib/audit/view-model";
 import { getAppForIndex, latestReadyIndex } from "@/lib/code-index/db";
 import { ADMIN_ROLES, requireOrg } from "@/lib/orgs";
@@ -22,6 +24,16 @@ import { SLUG_PATTERN } from "@/lib/slug";
 import { createClient } from "@/lib/supabase/server";
 
 const Input = z.object({ slug: z.string().regex(SLUG_PATTERN), appId: z.uuid() });
+
+// When may the next free audit start? Read as the signed-in person (row security: only their own app answers). null = no date known.
+async function nextFreeAuditAt(appId: string): Promise<string | null> {
+  try {
+    return (await getAppBilling(await createClient(), appId))?.audit.nextFreeAuditAt ?? null;
+  } catch (error) {
+    console.warn(`[audit] could not read the next audit date: ${error instanceof Error ? error.name : "unknown"}`);
+    return null;
+  }
+}
 
 export async function startAudit(slug: string, appId: string): Promise<void> {
   const parsed = Input.safeParse({ slug, appId });
@@ -39,14 +51,26 @@ export async function startAudit(slug: string, appId: string): Promise<void> {
 
   let scanId: string | null = null;
   let failure: "audit_running" | "audit_start_failed" | "unknown" | null = null;
+  let blocked: NeedsPlanResult | AuditLimitResult | BillingFailedResult | null = null;
   try {
     // "queued" with its step list (one row per step, from the first second). queue_scan's own default is 4 agents, so pass all of them.
+    // queueScan goes through the gated door: the DATABASE refuses (before making a scan) when the plan or the audit limit says no.
     scanId = await queueScan({ orgId: org.id, appId: parsed.data.appId, indexId: index.id, steps: AUDIT_STEPS, agents: [...AREAS] });
   } catch (error) {
-    failure = error instanceof AuditAlreadyRunningError ? "audit_running" : "unknown";
-    if (failure === "unknown") console.warn(`[audit] could not start: code=${(error as { code?: unknown }).code ?? "unknown"}`);
+    if (error instanceof NeedsPlanError) blocked = needsPlanResult(error);
+    else if (error instanceof AuditLimitError) blocked = auditLimitResult(await nextFreeAuditAt(parsed.data.appId));
+    else if (error instanceof BillingFailedError) blocked = billingFailedResult(); // already logged where it was made
+    else {
+      failure = error instanceof AuditAlreadyRunningError ? "audit_running" : "unknown";
+      if (failure === "unknown") console.warn(`[audit] could not start: code=${(error as { code?: unknown }).code ?? "unknown"}`);
+    }
   }
-  if (failure || !scanId) redirect(`${auditPage}?error=${failure ?? "unknown"}`);
+  // The result the page (and, in Part F, the paywall) reads. This is a form action, so it can only redirect: the result rides in the address.
+  if (blocked?.error === "needs_plan") redirect(`${auditPage}?error=needs_plan&need=${blocked.need}`);
+  if (blocked?.error === "audit_limit") {
+    redirect(`${auditPage}?error=audit_limit${blocked.nextFreeAuditAt ? `&next=${encodeURIComponent(blocked.nextFreeAuditAt)}` : ""}`);
+  }
+  if (blocked || failure || !scanId) redirect(`${auditPage}?error=${failure ?? "unknown"}`);
 
   // Sent FIRST, right after the scan exists: nothing below may stop the audit from running. The event id makes a second send of the
   // same scan a no-op. If sending fails the scan would sit "queued" with no workflow, so close it now and tell the person.

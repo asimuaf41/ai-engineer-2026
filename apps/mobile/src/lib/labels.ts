@@ -37,3 +37,8 @@ export const AREA_LABEL: Record<ReportV1["open"][number]["area"], string> = {
   performance: "Speed",
   ai_cost: "AI cost",
 };
+
+// Plan texts. Read-only: this app never sells anything, so none of them mention a price or a way to pay.
+export const PLAN_MANAGED_TEXT = "Plans are managed in your Shipwright account.";
+// Day 26+: shown on a locked Fix it button.
+export const FIX_LOCKED_TEXT = "Fixes aren't included in this app's plan.";

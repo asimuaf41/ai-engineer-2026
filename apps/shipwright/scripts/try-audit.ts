@@ -14,6 +14,9 @@ import { runAudit } from "../src/lib/audit/run-audit";
 import { latestReadyIndex } from "../src/lib/code-index/db";
 import { getSupabasePublicConfig } from "../src/lib/env.client";
 import { createAdminClient } from "../src/lib/supabase/admin";
+import { printSupabaseHost } from "../src/lib/env-host";
+
+printSupabaseHost();
 
 function isLocalDatabase(): boolean {
   const url = getSupabasePublicConfig()?.url;

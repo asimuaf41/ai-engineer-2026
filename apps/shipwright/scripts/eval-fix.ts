@@ -32,6 +32,9 @@ import {
 import { methodFor, planFor, TOO_MANY_AI_FIXES } from "../src/lib/fix/plan";
 import type { FixEdit } from "../src/lib/fix/types";
 import { createAdminClient } from "../src/lib/supabase/admin";
+import { printSupabaseHost } from "../src/lib/env-host";
+
+printSupabaseHost();
 
 const APP_ROOT = path.resolve(import.meta.dirname, "..");
 const DEFAULT_KEY = "evals/fix/vibe-notes.fixes.json";

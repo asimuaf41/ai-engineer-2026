@@ -43,7 +43,7 @@ export default function Page() {
         <section aria-label="Plans">
           <PlanCards />
           <p className="mt-4 text-center text-sm text-muted-foreground">
-            Paid plans open at launch. Until then, see exactly what you would get in a sample report.
+            Plans are per app, and you pay securely through Stripe. Not sure yet? See exactly what you would get in a sample report.
           </p>
         </section>
 

@@ -73,6 +73,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"billing_customers": {
+                  Row: {
+                    "created_at": string,"customer_ref": string,"org_id": string,"provider": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"customer_ref": string,"org_id": string,"provider"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"customer_ref"?: string,"org_id"?: string,"provider"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "billing_customers_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: true
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"billing_events": {
+                  Row: {
+                    "attempts": number,"error": string | null,"event_id": string,"org_id": string | null,"processed_at": string | null,"provider": string,"received_at": string,"status": string,"type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"error"?: string | null,"event_id": string,"org_id"?: string | null,"processed_at"?: string | null,"provider": string,"received_at"?: string,"status"?: string,"type": string
+                  }
+                  Update: {
+                    "attempts"?: number,"error"?: string | null,"event_id"?: string,"org_id"?: string | null,"processed_at"?: string | null,"provider"?: string,"received_at"?: string,"status"?: string,"type"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "billing_events_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"code_chunks": {
                   Row: {
                     "app_id": string,"content": string,"content_hash": string,"embedding": string | null,"end_line": number,"file_id": string,"fts": unknown,"id": number,"index_id": string,"org_id": string,"path": string,"start_line": number,"symbol": string | null
@@ -195,6 +235,72 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"digest_opt_outs": {
+                  Row: {
+                    "created_at": string,"org_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"org_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"org_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "digest_opt_outs_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"digest_sends": {
+                  Row: {
+                    "created_at": string,"iso_week": string,"org_id": string,"provider_id": string | null,"sent_at": string | null,"status": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"iso_week": string,"org_id": string,"provider_id"?: string | null,"sent_at"?: string | null,"status"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"iso_week"?: string,"org_id"?: string,"provider_id"?: string | null,"sent_at"?: string | null,"status"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "digest_sends_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"entitlements": {
+                  Row: {
+                    "amount_cents": number | null,"app_id": string,"cancel_at_period_end": boolean,"created_at": string,"currency": string | null,"ends_at": string | null,"id": string,"kind": string,"org_id": string,"provider": string,"provider_updated_at": string | null,"source_ref": string,"starts_at": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents"?: number | null,"app_id": string,"cancel_at_period_end"?: boolean,"created_at"?: string,"currency"?: string | null,"ends_at"?: string | null,"id"?: string,"kind": string,"org_id": string,"provider"?: string,"provider_updated_at"?: string | null,"source_ref": string,"starts_at"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_cents"?: number | null,"app_id"?: string,"cancel_at_period_end"?: boolean,"created_at"?: string,"currency"?: string | null,"ends_at"?: string | null,"id"?: string,"kind"?: string,"org_id"?: string,"provider"?: string,"provider_updated_at"?: string | null,"source_ref"?: string,"starts_at"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "entitlements_app_id_fkey"
+      columns: ["app_id"]
+isOneToOne: false
+      referencedRelation: "apps"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "entitlements_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"evidence": {
                   Row: {
                     "before_at": string | null,"before_data": Json | null,"before_result": string | null,"before_summary": string | null,"captured_at": string,"check_id": string | null,"data": NonNullable<Json>,"finding_id": string,"id": string,"kind": string,"org_id": string,"result": string | null,"summary": string
@@ -223,14 +329,14 @@ isOneToOne: false
                   ]
                 },"expert_requests": {
                   Row: {
-                    "app_id": string | null,"created_at": string,"created_by": string,"finding_id": string | null,"id": string,"message": string,"org_id": string,"status": string
+                    "app_id": string | null,"created_at": string,"created_by": string,"finding_id": string | null,"id": string,"message": string,"org_id": string,"paid_at": string | null,"payment_ref": string | null,"quote_cents": number | null,"quote_note": string | null,"quoted_at": string | null,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "app_id"?: string | null,"created_at"?: string,"created_by"?: string,"finding_id"?: string | null,"id"?: string,"message": string,"org_id": string,"status"?: string
+                    "app_id"?: string | null,"created_at"?: string,"created_by"?: string,"finding_id"?: string | null,"id"?: string,"message": string,"org_id": string,"paid_at"?: string | null,"payment_ref"?: string | null,"quote_cents"?: number | null,"quote_note"?: string | null,"quoted_at"?: string | null,"status"?: string
                   }
                   Update: {
-                    "app_id"?: string | null,"created_at"?: string,"created_by"?: string,"finding_id"?: string | null,"id"?: string,"message"?: string,"org_id"?: string,"status"?: string
+                    "app_id"?: string | null,"created_at"?: string,"created_by"?: string,"finding_id"?: string | null,"id"?: string,"message"?: string,"org_id"?: string,"paid_at"?: string | null,"payment_ref"?: string | null,"quote_cents"?: number | null,"quote_note"?: string | null,"quoted_at"?: string | null,"status"?: string
                   }
                   Relationships: [
                     {
@@ -459,7 +565,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "app_report":
+            "app_billing":
+{ Args: { "p_app_id": string }; Returns: Json
+                           },
+"app_report":
 { Args: { "p_app_id": string }; Returns: Json
                            }
           }
@@ -486,8 +595,14 @@ isOneToOne: false
 "approve_fix":
 { Args: { "p_fix_id": string,"p_org_id": string,"p_patch_sha256": string,"p_user_id": string }; Returns: undefined
                            },
+"begin_billing_event":
+{ Args: { "p_event_id": string,"p_provider": string,"p_type": string }; Returns: string
+                           },
 "cancel_scan":
 { Args: { "p_org_id": string,"p_scan_id": string,"p_user_id": string }; Returns: boolean
+                           },
+"claim_digest":
+{ Args: { "p_org_id": string,"p_user_id": string,"p_week": string }; Returns: string
                            },
 "claim_fix_for_pr":
 { Args: { "p_fix_id": string,"p_org_id": string }; Returns: undefined
@@ -495,8 +610,17 @@ isOneToOne: false
 "claim_scan":
 { Args: { "p_org_id": string,"p_run_id": string,"p_scan_id": string }; Returns: string
                            },
+"digest_orgs":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"digest_recipients":
+{ Args: { "p_org_id": string }; Returns: string[]
+                           },
 "discard_fix":
 { Args: { "p_fix_id": string,"p_org_id": string,"p_user_id": string }; Returns: undefined
+                           },
+"expire_entitlements":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "fail_fix":
 { Args: { "p_cost_usd"?: number,"p_error": string,"p_fix_id": string,"p_input_tokens"?: number,"p_model"?: string,"p_org_id": string,"p_output_tokens"?: number,"p_prompt_version"?: string,"p_status"?: string }; Returns: undefined
@@ -504,11 +628,23 @@ isOneToOne: false
 "fail_scan":
 { Args: { "p_error": string,"p_org_id": string,"p_scan_id": string }; Returns: boolean
                            },
+"finish_billing_event":
+{ Args: { "p_error"?: string,"p_event_id": string,"p_org_id"?: string,"p_provider": string,"p_status": string }; Returns: undefined
+                           },
 "finish_code_index":
 { Args: { "p_index_id": string,"p_keep"?: number,"p_org_id": string }; Returns: undefined
                            },
 "finish_scan":
 { Args: { "p_error"?: string,"p_org_id": string,"p_scan_id": string,"p_status"?: string }; Returns: number
+                           },
+"gated_queue_scan":
+{ Args: { "p_agents"?: (string)[],"p_app_id": string,"p_index_id": string,"p_kind"?: string,"p_org_id": string,"p_steps": Json,"p_trigger"?: string }; Returns: string
+                           },
+"gated_start_fix":
+{ Args: { "p_finding_id": string,"p_method": string,"p_org_id": string,"p_user_id": string }; Returns: string
+                           },
+"grant_fix_pack":
+{ Args: { "p_amount_cents": number,"p_app_id": string,"p_currency": string,"p_org_id": string,"p_provider": string,"p_source_ref": string }; Returns: string
                            },
 "known_chunk_hashes":
 { Args: { "p_app_id": string,"p_hashes": (string)[],"p_org_id": string }; Returns: string[]
@@ -516,11 +652,23 @@ isOneToOne: false
 "latest_ready_index":
 { Args: { "p_app_id": string,"p_org_id": string }; Returns: string
                            },
+"mark_digest_sent":
+{ Args: { "p_org_id": string,"p_provider_id": string,"p_user_id": string,"p_week": string }; Returns: undefined
+                           },
+"mark_expert_paid":
+{ Args: { "p_amount_cents": number,"p_org_id": string,"p_payment_ref": string,"p_request_id": string }; Returns: string
+                           },
 "mark_fix_opened":
 { Args: { "p_branch": string,"p_fix_id": string,"p_org_id": string,"p_pr_number": number,"p_pr_url": string }; Returns: undefined
                            },
+"opt_out_digest":
+{ Args: { "p_org_id": string,"p_user_id": string }; Returns: boolean
+                           },
 "queue_scan":
 { Args: { "p_agents"?: (string)[],"p_app_id": string,"p_index_id": string,"p_kind"?: string,"p_org_id": string,"p_steps": Json,"p_trigger"?: string }; Returns: string
+                           },
+"quote_expert":
+{ Args: { "p_cents": number,"p_note": string,"p_org_id": string,"p_request_id": string }; Returns: undefined
                            },
 "read_connection_secret":
 { Args: { "p_connection_id": string,"p_org_id": string }; Returns: string
@@ -533,6 +681,12 @@ isOneToOne: false
                            },
 "revoke_connection":
 { Args: { "p_connection_id": string,"p_org_id": string }; Returns: boolean
+                           },
+"revoke_entitlement":
+{ Args: { "p_org_id": string,"p_provider": string,"p_reason": string,"p_source_ref": string }; Returns: boolean
+                           },
+"save_billing_customer":
+{ Args: { "p_customer_ref": string,"p_org_id": string,"p_provider": string }; Returns: string
                            },
 "save_connection":
 { Args: { "p_actor_id"?: string,"p_app_id"?: string,"p_external_id": string,"p_org_id": string,"p_provider": string,"p_secret"?: string }; Returns: string
@@ -577,6 +731,9 @@ isOneToOne: false
                            },
 "sweep_stuck_runs":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"sync_guardian":
+{ Args: { "p_app_id": string,"p_cancel_at_period_end": boolean,"p_event_at": string,"p_org_id": string,"p_period_end": string,"p_provider": string,"p_provider_status": string,"p_subscription_ref": string }; Returns: string
                            }
           }
           Enums: {

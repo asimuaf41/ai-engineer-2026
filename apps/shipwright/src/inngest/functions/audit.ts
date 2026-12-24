@@ -11,6 +11,7 @@ import { describe, finishAuditStep, LIVE_FAILED_DETAIL, markAgentFailed, markLiv
 import { claimScan, DuplicateRunError, failScan, readScan, readStepAttempt, setRunStep } from "@/lib/runs/db";
 import { retryWaitSeconds, shouldRetry } from "@/lib/runs/retry";
 import { tracked, type TrackDeps } from "@/lib/runs/tracked";
+import { stopIfBillingBlock } from "@/inngest/billing-stop";
 import { runChannel } from "@/inngest/channels";
 import { inngest } from "@/inngest/client";
 import { auditCancelRequested, auditRequested, auditRequestedSchema } from "@/inngest/events";
@@ -56,6 +57,7 @@ export const auditWorkflow = inngest.createFunction(
         status = await claimScan({ orgId, scanId, runId });
       } catch (error) {
         if (error instanceof DuplicateRunError) return { proceed: false };
+        stopIfBillingBlock(error); // a plan or limit refusal: retrying can't change it
         throw error;
       }
       if (status !== "running") return { proceed: false };
@@ -85,6 +87,7 @@ export const auditWorkflow = inngest.createFunction(
         result = await runOneAgentStep(scope, area);
       } catch (error) {
         console.warn(`[audit] agent ${area} failed: ${describe(error)} scan=${scanId}`);
+        stopIfBillingBlock(error); // a plan or limit refusal: retrying can't change it
         if (shouldRetry(await readStepAttempt({ orgId, scanId, step: stepId }))) {
           await trackDeps.setStep(stepId, "retrying", "Trying again");
           throw error;

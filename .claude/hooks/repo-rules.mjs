@@ -544,6 +544,29 @@ if (SHARED_FILE.test(relative)) {
   }
 }
 
+// Rule 21: Billing (Day 21). One file talks to Stripe, the phone and the browser never touch it, and plans are checked at two database doors.
+// Comments are ignored, and so are tests: they sign real webhook events and name the old calls in order to forbid them.
+const STRIPE_HOME = "apps/shipwright/src/lib/billing/stripe.ts";
+const SCRIPTS_DIR = /(^|\/)scripts\//;
+const STRIPE_SDK_IMPORT = /(?<!\.)\b(?:from|import|require)\s*\(?\s*["'`]stripe(?:\/[^"'`]*)?["'`]/;
+const ANY_STRIPE_IMPORT = /(?<!\.)\b(?:from|import|require)\s*\(?\s*["'`](?:stripe(?:\/[^"'`]*)?|@stripe\/[^"'`]*)["'`]/;
+const STRIPE_ENV_NAME = /\b(?:[A-Z]+_PUBLIC_)?STRIPE_[A-Z0-9_]+\b/;
+const USE_CLIENT = /^\s*["']use client["']/;
+const UNGATED_RPC = /\brpc\s*(?:<[^()]*>)?\(\s*["'`](?:start_fix|queue_scan)["'`]/;
+
+if (CODE_FILE.test(relative) && !AUDIT_TEST_FILE.test(relative)) {
+  const code = stripComments(text);
+  if (relative !== STRIPE_HOME && !SCRIPTS_DIR.test(relative) && STRIPE_SDK_IMPORT.test(code)) {
+    problems.push("Only lib/billing/stripe.ts talks to Stripe (Day 21).");
+  }
+  if ((relative.startsWith("apps/mobile/") || USE_CLIENT.test(code)) && (ANY_STRIPE_IMPORT.test(code) || STRIPE_ENV_NAME.test(code))) {
+    problems.push("The phone app never sells; the browser never holds keys.");
+  }
+  if (relative.startsWith("apps/shipwright/src/") && UNGATED_RPC.test(code)) {
+    problems.push("Use the gated doors: gated_start_fix / gated_queue_scan (Day 21).");
+  }
+}
+
 if (problems.length > 0) {
   process.stderr.write(`House rules broken in ${relative}:\n${problems.map((p) => `- ${p}`).join("\n")}\n`);
   process.exit(2);

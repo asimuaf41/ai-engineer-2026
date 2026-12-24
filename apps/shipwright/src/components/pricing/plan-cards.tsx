@@ -52,7 +52,7 @@ export function PlanCards() {
                   variant={highlighted ? "default" : "outline"}
                   className="h-11 w-full"
                 >
-                  <Link href={plan.cta.href} transitionTypes={["nav-forward"]}>
+                  <Link href={plan.cta.href} prefetch={plan.cta.href.startsWith("/billing/") ? false : undefined} transitionTypes={["nav-forward"]}>
                     {plan.cta.label}
                     <span className="sr-only"> for {plan.name}</span>
                   </Link>

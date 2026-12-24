@@ -1,0 +1,1 @@
+select event_id, status from billing_events where event_id = 'evt_1Upm54CBTnEsbeqhXVUpjleE';

@@ -7,24 +7,31 @@ import { cn } from "@repo/ui/lib/utils";
 import { ExternalLinkIcon, LoaderCircleIcon } from "lucide-react";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { ProofBadge } from "@/components/audit/proof-badge";
+import type { CheckoutAction } from "@/components/billing/offer-cards";
+import { PaywallSheet } from "@/components/billing/paywall-sheet";
 import { placeLabel, type FixAction } from "@/lib/audit/view-model";
+import type { NeedsPlanNeed } from "@/lib/billing/errors";
 import { AREA_CHIPS, ctaFor, proofState, type OpenItem } from "@/lib/report/home-core";
 
 const AREA_WORD = Object.fromEntries(AREA_CHIPS.map((chip) => [chip.id, chip.label])) as Record<OpenItem["area"], string>;
 // Whole class names, so Tailwind can see them.
 const STRIPE: Record<OpenItem["severity"], string> = { critical: "border-l-critical", high: "border-l-high", medium: "border-l-medium", low: "border-l-low" };
 
-type Props = { item: OpenItem; slug: string; appId: string; canFix: boolean; makeFix?: FixAction; sample?: boolean };
+// `checkout` is for tests and the design preview (a fake instead of the real Stripe checkout).
+type Props = { item: OpenItem; slug: string; appId: string; canFix: boolean; makeFix?: FixAction; sample?: boolean; checkout?: CheckoutAction };
 
-export function IssueCard({ item, slug, appId, canFix, makeFix, sample = false }: Props) {
+export function IssueCard({ item, slug, appId, canFix, makeFix, sample = false, checkout }: Props) {
   const titleId = useId();
   const noteId = useId();
   const tipId = useId();
   const cta = ctaFor(item, canFix);
   const [pending, startTransition] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
+  // "Fix it" on an app without a plan opens the paywall (no red error). Focus goes back to the button when it closes.
+  const [paywall, setPaywall] = useState<{ need: NeedsPlanNeed; open: boolean } | null>(null);
+  const fixButton = useRef<HTMLButtonElement>(null);
   // Sample mode: Esc hides the "Sign in to fix" note until the pointer or focus leaves (a hover note must be dismissible, WCAG 1.4.13).
   const [tipDismissed, setTipDismissed] = useState(false);
   const place = placeLabel({ filePath: item.filePath, line: item.line });
@@ -95,6 +102,7 @@ export function IssueCard({ item, slug, appId, canFix, makeFix, sample = false }
         ) : null}
         {!sample && cta.kind === "fix" ? (
           <Button
+            ref={fixButton}
             type="button"
             size="sm"
             className="self-start"
@@ -108,7 +116,10 @@ export function IssueCard({ item, slug, appId, canFix, makeFix, sample = false }
                   // The server checks who you are and what may be done, then sends you to the review page.
                   if (!makeFix) return;
                   const result = await makeFix(slug, item.id);
-                  if (!result.ok) setProblem(result.message);
+                  if (!result.ok) {
+                    if (result.error === "needs_plan") setPaywall({ need: result.need, open: true });
+                    else setProblem(result.message);
+                  }
                 } catch (error) {
                   unstable_rethrow(error); // a redirect is thrown on purpose: let it through
                   setProblem("We couldn't make this fix. Nothing was changed. Please try again.");
@@ -135,6 +146,7 @@ export function IssueCard({ item, slug, appId, canFix, makeFix, sample = false }
           </p>
         ) : null}
       </div>
+      {paywall ? <PaywallSheet open={paywall.open} onOpenChange={(open) => !open && setPaywall((p) => (p ? { ...p, open: false } : p))} appId={appId} need={paywall.need} returnFocusTo={fixButton} {...(checkout ? { checkout } : {})} /> : null}
     </article>
   );
 }

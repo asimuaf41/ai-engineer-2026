@@ -158,7 +158,8 @@ export async function disconnectAction(formData: FormData): Promise<void> {
     const removed = await db.from("apps").delete().eq("org_id", org.id).select("id");
     if (removed.error) {
       console.warn(`[connect] could not remove the apps on disconnect: code=${removed.error.code}`);
-      redirect(`${page}?error=unknown`);
+      // SWB05: an app has a running paid plan. The database refused the whole delete, so nothing was removed and Stripe is not left charging.
+      redirect(`${page}?error=${removed.error.code === "SWB05" ? "paid_plan" : "unknown"}`);
     }
     removedApps = removed.data?.length ?? 0;
   }

@@ -47,6 +47,19 @@ export const env = createEnv({
     INNGEST_SIGNING_KEY: z.string().min(1).optional(),
     // Set by Vercel (the production domain without "https://"). lib/site.ts uses it when NEXT_PUBLIC_APP_URL is unset.
     VERCEL_PROJECT_PRODUCTION_URL: z.string().optional(),
+    // Weekly digest (Day 20 level-up). Resend's API key; without it the digest runs in log-only mode (counts only, no email sent).
+    RESEND_API_KEY: z.string().startsWith("re_", 'RESEND_API_KEY must start with "re_".').optional(),
+    // Who the digest comes from, e.g. "Shipwright <digest@yourdomain.com>" (a domain verified in Resend). Default: Resend's test sender.
+    DIGEST_FROM: z.string().min(3).optional(),
+    // Signs the one-click unsubscribe links. Without it no digest is sent (a link we can't verify is a link we can't honour).
+    // Generate one with: openssl rand -base64 32
+    DIGEST_SECRET: z.string().min(32, "DIGEST_SECRET should be at least 32 characters").optional(),
+    // Day 21 billing. Stripe's secret key (sk_test_... while testing). Required: payments must not half-work. Only src/lib/billing/stripe.ts reads it.
+    // Builds and checks without a real key use SKIP_ENV_VALIDATION=1.
+    STRIPE_SECRET_KEY: z.string().startsWith("sk_", 'STRIPE_SECRET_KEY must start with "sk_".'),
+    // Signs every webhook call from Stripe, so we can tell a real one from a forged one. Required. Locally: `stripe listen --print-secret`
+    // (the Dashboard endpoint has a different secret; each place has its own).
+    STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_", 'STRIPE_WEBHOOK_SECRET must start with "whsec_".'),
   },
   client: {
     // Optional: lib/site.ts falls back to the Vercel domain, then to localhost.
@@ -75,6 +88,11 @@ export const env = createEnv({
     INNGEST_EVENT_KEY: process.env.INNGEST_EVENT_KEY,
     INNGEST_SIGNING_KEY: process.env.INNGEST_SIGNING_KEY,
     VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    DIGEST_FROM: process.env.DIGEST_FROM,
+    DIGEST_SECRET: process.env.DIGEST_SECRET,
+    STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
+    STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   },
   emptyStringAsUndefined: true,

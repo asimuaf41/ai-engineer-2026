@@ -17,6 +17,9 @@ import { runRules } from "../src/lib/audit/rules";
 import { latestReadyIndex } from "../src/lib/code-index/db";
 import { getSupabasePublicConfig } from "../src/lib/env.client";
 import { createAdminClient } from "../src/lib/supabase/admin";
+import { printSupabaseHost } from "../src/lib/env-host";
+
+printSupabaseHost();
 
 function isArea(value: string): value is Area {
   return (AREAS as readonly string[]).includes(value);

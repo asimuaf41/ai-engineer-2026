@@ -16,6 +16,9 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { clean, formatReport, parseAnswerKey, scoreAudit, type EvalAgentRun, type EvalFinding } from "../src/lib/audit/eval-core";
 import { createAdminClient } from "../src/lib/supabase/admin";
+import { printSupabaseHost } from "../src/lib/env-host";
+
+printSupabaseHost();
 
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 20;

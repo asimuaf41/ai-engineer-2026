@@ -11,6 +11,9 @@ import { env, isProduction } from "../src/env";
 import { proveFindings } from "../src/lib/live/prove";
 import { getSupabasePublicConfig } from "../src/lib/env.client";
 import { createAdminClient } from "../src/lib/supabase/admin";
+import { printSupabaseHost } from "../src/lib/env-host";
+
+printSupabaseHost();
 
 function fail(message: string): never {
   console.error(`\n${message}\n`);

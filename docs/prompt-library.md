@@ -14,6 +14,7 @@ You bring the knowledge (what is dangerous, what "done" means). The AI brings th
 2. DRAFT      /draft-prompt <notes> → answer its questions
 2b. STEP TABLE multi-step job? fill the STEPS table; never leave "if it runs twice" empty   ← new
 2c. STATE TABLE a screen? add "5 SECONDS:", a wireframe (max 12 lines) and the STATES table   ← new
+2d. EVENT TABLE  receives events? fill the EVENTS table, add "anything else", ask "what undoes this?"   ← new
 3. CHECK      the 5 checks below
 4. PRE-MORTEM /premortem → add the 2–3 best new RULES or PROOF lines   ← new
 5. RUN        paste into a NEW Claude Code session
@@ -106,6 +107,40 @@ Each bug with the line that stops it:
                                   → RULE: error is its own state: message + "Try again"; never render an empty list on error.
 ```
 
+### Step 2d: the event table
+
+> TODO: this example is drafted by hand; the course's Day 21 Part P is not in this repo. Compare it before relying on it.
+
+For a task that receives events (webhooks, queue messages, realtime, cron), the draft must hold an EVENTS table.
+The sender decides when an event arrives: it can come twice, late, early, or out of order.
+Always add an "anything else" row, and ask "what undoes this?" (refund, cancel, delete).
+If you don't know what happens when an event comes twice or late, that is the bug. Ask; never guess.
+
+Example: Stripe billing.
+
+```
+| event                         | when it comes             | what we change       | if it comes twice           | if it comes late / early                        |
+|-------------------------------|---------------------------|----------------------|-----------------------------|-------------------------------------------------|
+| checkout.session.completed    | founder pays              | plan = paid          | GRANTS AGAIN  ← bug 1       | subscription already ended → stays free         |
+| customer.subscription.updated | renewal, change, bad card | plan and status      | same event.id → no-op       | old copy lands after deleted → PAID AGAIN ← bug 2 |
+| customer.subscription.deleted | subscription ends         | plan = free          | already free → no-op        | before "completed" → read Stripe, stays free    |
+| (no undo row)  ← bug 3        | we refund a payment       | nothing              | nothing                     | refunded founder keeps the plan                 |
+| anything else                 | any time                  | ERROR 400  ← bug 4   | error again                 | Stripe keeps retrying                           |
+```
+
+Each bug with the line that stops it:
+
+```
+1. The same event twice grants the paid work twice.
+                                  → RULE: save event.id (unique) with the change, in one transaction; seen before → answer 200.
+2. An old "updated" arrives after "deleted" → a cancelled user is paid again.
+                                  → RULE: read the current subscription from Stripe; don't trust the event's copy.
+3. Nothing undoes the payment → a refunded user keeps the plan.
+                                  → RULE: add a charge.refunded row that removes what was paid for; test refund and cancel.
+4. An unknown event answers 400 → Stripe retries it and can disable the endpoint.
+                                  → RULE: anything else: answer 200, change nothing. A bad signature still gets 400.
+```
+
 ### The 6 note questions
 
 Answer each in a few words. Bad English is fine.
@@ -145,7 +180,12 @@ My rough notes:
    The table must always consider these 8 states: never used, loading, running, empty-good
    (nothing to do), empty-bad (no results for a filter), partial, error, no access.
    If a state's "founder sees" is unclear, ASK me (it counts in the 5 questions).
-8. After the prompt, tell me the 3 weakest points of the prompt.
+8. If the task RECEIVES events (webhooks, queue messages, realtime, cron), the draft MUST include
+   an EVENTS table: | event | when it comes | what we change | if it comes twice | if it comes late / early |.
+   Always add a row "anything else" (answer 200, change nothing).
+   Ask "what undoes this?" (refund, cancel, delete) for every event that grants or creates something.
+   If a "twice" or "late / early" cell would be empty, ASK me instead of guessing (it counts in the 5 questions).
+9. After the prompt, tell me the 3 weakest points of the prompt.
 ```
 
 ### The 5 checks (before you press Enter)

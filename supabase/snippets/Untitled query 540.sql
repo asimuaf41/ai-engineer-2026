@@ -1,0 +1,1 @@
+delete from billing_events where event_id = 'evt_1Upm54CBTnEsbeqhXVUpjleE';

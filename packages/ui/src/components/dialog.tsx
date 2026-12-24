@@ -47,6 +47,12 @@ function DialogOverlay({
   )
 }
 
+// The bare dialog panel: no portal, no overlay, no built-in animation. For screens that animate themselves with Motion + AnimatePresence
+// (use it with DialogPortal / DialogOverlay and `forceMount`). Radix still gives Escape, the focus trap and focus return.
+function DialogPanel({ ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+  return <DialogPrimitive.Content data-slot="dialog-panel" {...props} />
+}
+
 function DialogContent({
   className,
   children,
@@ -162,6 +168,7 @@ export {
   DialogFooter,
   DialogHeader,
   DialogOverlay,
+  DialogPanel,
   DialogPortal,
   DialogTitle,
   DialogTrigger,

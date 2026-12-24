@@ -11,15 +11,32 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { FixActionResult } from "@/lib/audit/view-model";
 import { fixRequested } from "@/inngest/events";
+import { getAppBilling } from "@/lib/billing/billing";
+import { NeedsPlanError, needsPlanForFix } from "@/lib/billing/errors";
 import { inngest } from "@/inngest/client";
 import { failFix, FixAlreadyActiveError, FixForbiddenError } from "@/lib/fix/db";
 import { FixNotAvailableError, prepareFix, type PreparedFix } from "@/lib/fix/make-fix";
 import { ADMIN_ROLES, requireOrg } from "@/lib/orgs";
 import { SLUG_PATTERN } from "@/lib/slug";
+import { createClient } from "@/lib/supabase/server";
 
 const Input = z.object({ slug: z.string().regex(SLUG_PATTERN), findingId: z.uuid() });
 
-const FAILED: FixActionResult = { ok: false, message: "We couldn't make this fix. Nothing was changed. Please try again." };
+const FAILED: FixActionResult = { ok: false, error: "failed", message: "We couldn't make this fix. Nothing was changed. Please try again." };
+
+// The early plan check. Read as the signed-in person (row security: only their own app answers). If the plan can't be read we go on: this
+// check only saves work, and the database's gated_start_fix still refuses a free app before any row or AI run.
+async function requireFixPlan(appId: string): Promise<void> {
+  let billing;
+  try {
+    billing = await getAppBilling(await createClient(), appId);
+  } catch (error) {
+    console.warn(`[fix] could not read the plan: ${error instanceof Error ? error.name : "unknown"}`);
+    return;
+  }
+  const blocked = needsPlanForFix(billing);
+  if (blocked) throw blocked;
+}
 
 export async function makeFixAction(slug: string, findingId: string): Promise<FixActionResult> {
   const parsed = Input.safeParse({ slug, findingId });
@@ -27,15 +44,17 @@ export async function makeFixAction(slug: string, findingId: string): Promise<Fi
 
   // Not a member: a plain 404, like every other page of the workspace.
   const { org, role, userId } = await requireOrg(parsed.data.slug);
-  if (!(ADMIN_ROLES as readonly string[]).includes(role)) return { ok: false, message: new FixForbiddenError().message };
+  if (!(ADMIN_ROLES as readonly string[]).includes(role)) return { ok: false, error: "failed", message: new FixForbiddenError().message };
 
   let made: PreparedFix;
   try {
-    made = await prepareFix({ orgId: org.id, findingId: parsed.data.findingId, userId });
+    made = await prepareFix({ orgId: org.id, findingId: parsed.data.findingId, userId, checkPlan: requireFixPlan });
   } catch (error) {
+    // The app's plan does not include fixes: the database refused before it made anything (no fix row, no AI). Part F shows the paywall.
+    if (error instanceof NeedsPlanError) return { ok: false, error: "needs_plan", need: error.need, message: error.message };
     // These three carry a sentence written for a person. Anything else gets the general one.
     if (error instanceof FixNotAvailableError || error instanceof FixForbiddenError || error instanceof FixAlreadyActiveError) {
-      return { ok: false, message: error.message };
+      return { ok: false, error: "failed", message: error.message };
     }
     console.warn(`[fix] could not make a fix: ${error instanceof Error ? error.name : "unknown"}`);
     return FAILED;
