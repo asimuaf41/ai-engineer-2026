@@ -46,7 +46,12 @@ $ARGUMENTS
    The table must always consider these 8 states: never used, loading, running, empty-good
    (nothing to do), empty-bad (no results for a filter), partial, error, no access.
    If a state's "founder sees" is unclear, ASK me (it counts in the 5 questions).
-8. After the prompt, tell me the 3 weakest points of the prompt.
+8. If the task RECEIVES events (webhooks, queue messages, realtime, cron), the draft MUST include
+   an EVENTS table: | event | when it comes | what we change | if it comes twice | if it comes late / early |.
+   Always add a row "anything else" (answer 200, change nothing).
+   Ask "what undoes this?" (refund, cancel, delete) for every event that grants or creates something.
+   If a "twice" or "late / early" cell would be empty, ASK me instead of guessing (it counts in the 5 questions).
+9. After the prompt, tell me the 3 weakest points of the prompt.
 
 If the notes are empty, ask for them and stop. A good set of notes answers:
 WANT, WHERE, DANGER, NUMBERS, FAIL, TEST.

@@ -1,5 +1,6 @@
 // The thinking behind the Audit page, as plain functions (no React, no database), so the Node test runner can check all of it.
 // The components only draw what these return.
+import type { NeedsPlanNeed } from "../billing/errors.ts";
 import { githubBlobUrl } from "../code-index/search-core.ts";
 import { canStartFix, methodFor, type FixPlan } from "../fix/plan.ts";
 import type { FixMethod, FixStatus } from "../fix/types.ts";
@@ -217,7 +218,11 @@ export type FixSummary = {
   error: string | null; // plain English from our own code, for a failed or stale fix
 };
 
-export type FixActionResult = { ok: false; message: string }; // success redirects to the review page
+// Success redirects to the review page. Every refusal has an `error` to read: "needs_plan" is the paywall case (Part F shows the
+// upgrade, `need` says which plan); "failed" is everything else. Both carry a plain sentence in `message`.
+export type FixActionResult =
+  | { ok: false; error: "failed"; message: string }
+  | { ok: false; error: "needs_plan"; need: NeedsPlanNeed; message: string };
 export type FixAction = (slug: string, findingId: string) => Promise<FixActionResult>;
 
 export const FIX_STATUS_LABEL: Record<FixStatus, string> = {

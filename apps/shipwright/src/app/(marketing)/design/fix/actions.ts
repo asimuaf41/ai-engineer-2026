@@ -11,7 +11,7 @@ export async function demoDiscard(): Promise<DiscardResult> {
 }
 
 export async function demoRetry(): Promise<FixActionResult> {
-  return { ok: false, message: "This is a preview: no fix is made here." };
+  return { ok: false, error: "failed", message: "This is a preview: no fix is made here." };
 }
 
 export async function demoAskExpert(): Promise<ExpertResult> {

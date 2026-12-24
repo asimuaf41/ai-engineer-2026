@@ -87,7 +87,7 @@ export function FindingCard({ finding, slug, repoFullName, commitSha, setStatus,
         {fix.failure ? <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{fix.failure}</p> : null}
       </CardContent>
       <CardFooter className="mt-auto flex-wrap items-start gap-2">
-        {fix.button && fix.button !== "expert" ? <FixButton plan={fix.button} slug={slug} findingId={finding.id} title={finding.title} action={makeFix} /> : null}
+        {fix.button && fix.button !== "expert" ? <FixButton plan={fix.button} slug={slug} appId={appId} findingId={finding.id} title={finding.title} action={makeFix} /> : null}
         {recheck && finding.canRecheck ? <RecheckButton slug={slug} findingId={finding.id} title={finding.title} action={recheck} /> : null}
         <AskExpertButton slug={slug} findingId={finding.id} title={finding.title} action={askExpert} primary={fix.button === "expert"} />
         <FindingStatusButton slug={slug} findingId={finding.id} title={finding.title} target={dismissed ? "open" : "dismissed"} action={setStatus} />

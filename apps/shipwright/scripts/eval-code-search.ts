@@ -18,6 +18,9 @@ import { embedQuery } from "../src/lib/ai/embeddings";
 import { latestReadyIndex, searchChunks } from "../src/lib/code-index/db";
 import { formatTable, missesOf, MODES, parseCases, rankOf, scoreMode, type EvalCase, type Mode, type ModeRun } from "../src/lib/code-index/eval-core";
 import { createAdminClient } from "../src/lib/supabase/admin";
+import { printSupabaseHost } from "../src/lib/env-host";
+
+printSupabaseHost();
 
 const TOP = 5;
 

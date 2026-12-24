@@ -72,7 +72,9 @@ const alreadyThere = (appId: string, method: FixMethod, active: { id: string; st
 });
 
 // The quick checks and the row. Nothing slow happens here, and no AI runs: the caller starts the workflow next.
-export async function prepareFix(input: { orgId: string; findingId: string; userId: string }): Promise<PreparedFix> {
+// `checkPlan` is the EARLY plan check (the action gives it: it reads the plan as the signed-in person). It throws NeedsPlanError, and runs before
+// anything is spent: no AI-fix slot, no fix row. The database's gated_start_fix is still the real door; this saves the work before it.
+export async function prepareFix(input: { orgId: string; findingId: string; userId: string; checkPlan: (appId: string) => Promise<void> }): Promise<PreparedFix> {
   const { orgId } = input;
   const finding = await loadFindingForFix({ orgId, findingId: input.findingId });
   if (!finding) throw new FixNotAvailableError("We couldn't find this finding.");
@@ -82,6 +84,8 @@ export async function prepareFix(input: { orgId: string; findingId: string; user
   if (plan === "manual") throw new FixNotAvailableError("A pull request can't solve this one. Follow the steps instead.");
   if (plan === "expert") throw new FixNotAvailableError("This one needs a person to decide. Ask an expert.");
   if (plan === "template" && !TEMPLATES[finding.ruleId]) throw new FixNotAvailableError("We don't have a recipe for this one. Ask an expert.");
+
+  await input.checkPlan(finding.appId);
 
   if (!validBase(await loadFixBase({ orgId, appId: finding.appId }))) {
     throw new FixNotAvailableError("Run an audit first. A fix is made from the code of your latest audit.");
@@ -178,7 +182,8 @@ export async function runFix(input: { orgId: string; fixId: string; retry?: bool
 
 // prepareFix + runFix in one go, for scripts (eval-fix, try-fix). No workflow, no pull request.
 export async function makeFix(input: { orgId: string; findingId: string; userId: string }): Promise<MakeFixResult> {
-  const prepared = await prepareFix(input);
+  // No early plan check here (scripts have no signed-in person to read the plan as); the database's gated_start_fix still decides.
+  const prepared = await prepareFix({ ...input, checkPlan: async () => {} });
   const made = { fixId: prepared.fixId, appId: prepared.appId, existing: prepared.existing };
   if (prepared.existing) return { ...made, status: prepared.status };
   const result = await runFix({ orgId: input.orgId, fixId: prepared.fixId });

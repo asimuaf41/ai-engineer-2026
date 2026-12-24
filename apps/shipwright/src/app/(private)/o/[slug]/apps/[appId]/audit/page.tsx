@@ -14,7 +14,7 @@ import { setFindingStatus } from "./status-actions";
 
 export const metadata: Metadata = { title: "Audit" };
 
-type SearchParams = { error?: string | string[] };
+type SearchParams = { error?: string | string[]; next?: string | string[] };
 
 // Read as the signed-in person: the database rules (RLS) decide what they may see. The code itself is never read here.
 export default async function Page({ params, searchParams }: { params: Promise<{ slug: string; appId: string }>; searchParams: Promise<SearchParams> }) {
@@ -40,5 +40,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     liveEnabled: app.data.live_checks_enabled,
   });
 
-  return <AuditView data={data} errorValue={query.error} start={startAuditAction} stop={stopAudit} setStatus={setFindingStatus} askExpert={askExpert} recheck={recheckFinding} makeFix={makeFixAction} />;
+  // ?next= is the date of the next free audit (set by "Run audit" when the limit is reached). It comes from the address, so it must be a real date.
+  const nextRaw = Array.isArray(query.next) ? query.next[0] : query.next;
+  const nextFreeAuditAt = z.iso.datetime({ offset: true }).safeParse(nextRaw).success ? (nextRaw ?? null) : null;
+  return <AuditView data={data} errorValue={query.error} nextFreeAuditAt={nextFreeAuditAt} start={startAuditAction} stop={stopAudit} setStatus={setFindingStatus} askExpert={askExpert} recheck={recheckFinding} makeFix={makeFixAction} />;
 }

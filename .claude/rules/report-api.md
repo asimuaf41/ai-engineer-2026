@@ -28,4 +28,6 @@ Why: the web page and the phone must show the same numbers, and a phone build li
 15. **404 for missing and not-yours.** A 403 would tell a stranger the id is real.
 16. **ETag + 304.** The ETag is a hash of a body with no changing timestamps; `If-None-Match` that matches gets a 304 with no body.
 17. **Dates are ISO strings** in the contract. No `Date`, no React node, nothing that isn't JSON.
-18. **A phone that can't parse the answer shows "Please update Shipwright",** never a crash. No token, key or secret in the app.
+18. **The weekly digest is the only server reader of reports** (`lib/digest/send.ts`, ADR 0021). It uses the admin client because a cron has no user,
+    so it checks the org first: only apps with `org_id` = this org, only that org's owners. Nowhere else reads a report as the server.
+19. **A phone that can't parse the answer shows "Please update Shipwright",** never a crash. No token, key or secret in the app.

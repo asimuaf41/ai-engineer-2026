@@ -12,6 +12,9 @@
     "test:e2e": "playwright test -c playwright.e2e.config.ts",
     "smoke": "playwright test",
     "check:demo-report": "tsx scripts/check-demo-report.ts",
+    "preview:digest": "tsx scripts/preview-digest.ts",
+    "test:billing-db": "tsx --conditions=react-server --test tests/billing/webhook-db.test.ts",
+    "stripe:fixture": "tsx scripts/stripe-fixture.ts",
     "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.ts\"",
     "demo:record": "node scripts/record-demo.mjs",
     "dev:inngest": "npx --ignore-scripts=false inngest-cli@1.53.0 dev -u http://localhost:3000/api/inngest",
@@ -23,6 +26,8 @@
     "eval:audit": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/eval-audit.ts",
     "eval:fix": "tsx --conditions=react-server --import ./scripts/octokit-require-hook.mjs --env-file-if-exists=.env.local scripts/eval-fix.ts",
     "eval:search": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/eval-code-search.ts",
+    "stripe:setup": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/stripe-setup.ts",
+    "expert:quote": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/expert-quote.ts",
     "check:github": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/check-github-app.ts"
   },
   "dependencies": {
@@ -50,7 +55,9 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "recharts": "catalog:",
+    "resend": "6.48.0",
     "server-only": "^0.0.1",
+    "stripe": "23.4.0",
     "tar-stream": "3.2.2",
     "zod": "catalog:"
   },

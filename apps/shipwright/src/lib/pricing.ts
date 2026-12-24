@@ -1,6 +1,6 @@
 // The one source of truth for Shipwright plans. The pricing page, the dashboard and (Day 21) Stripe all read this.
 // The mobile app never sells anything (store rules): it only links to the web.
-// Until launch every button goes to the sample report. There is no checkout yet.
+// Free scan: the sample report. The paid plans send people to /billing/start (sign in, pick an app, then that app's billing page).
 // These prices are a v1 hypothesis (Day 13). The interviews may change them.
 
 export type Price = {
@@ -18,9 +18,12 @@ export type Plan = {
   features: readonly string[];
   cta: { label: string; href: string };
   highlight?: boolean;
+  // Guardian only: the price for a year (the monthly price is `price`). 10 x monthly = "2 months free".
+  yearlyAmount?: number;
 };
 
-const SAMPLE_REPORT = { label: "See a sample report", href: "/demo" } as const;
+// The buy buttons. Signed out: login, then back. One app: straight to its billing page. Several: a small app picker.
+const BUY = (plan: "fix_pack" | "guardian" | "expert", label: string) => ({ label, href: `/billing/start?plan=${plan}` }) as const;
 // The Free scan card shows the full dashboard with fake data (the static /sample-report page).
 const SAMPLE_DASHBOARD = { label: "See a sample report", href: "/sample-report" } as const;
 
@@ -50,14 +53,14 @@ export const PLANS = [
       "A re-scan within 30 days",
       "One-time price, per app",
     ],
-    cta: SAMPLE_REPORT,
-    // Day 21: stripePriceId
+    cta: BUY("fix_pack", "Get the Fix Pack"),
   },
   {
     id: "guardian",
     name: "Guardian",
-    // Annual plan: 2 months free. It is a second Stripe price on Day 21, so it is not a field here yet.
+    // Annual plan: 2 months free (a second Stripe price, guardian_year_v1).
     price: { amount: 39, currency: "USD", interval: "month" },
+    yearlyAmount: 390,
     tagline: "Every push is checked, so problems don't come back.",
     features: [
       "Audit on every push",
@@ -67,9 +70,8 @@ export const PLANS = [
       "3 seats",
       "Per app. Annual: 2 months free",
     ],
-    cta: SAMPLE_REPORT,
+    cta: BUY("guardian", "Start Guardian"),
     highlight: true,
-    // Day 21: stripePriceId
   },
   {
     id: "expert",
@@ -77,13 +79,26 @@ export const PLANS = [
     price: { amount: 499, currency: "USD", interval: "quote" },
     tagline: "A senior developer fixes the hard problems.",
     features: ["A senior developer fixes the complex issue", "Quoted per project, from $499"],
-    cta: SAMPLE_REPORT,
+    cta: BUY("expert", "Ask for a quote"),
   },
 ] as const satisfies readonly Plan[];
 
 export type PlanId = (typeof PLANS)[number]["id"];
 
+// One plan by id, typed as a plain Plan (so optional fields like `yearlyAmount` can be read without narrowing).
+export const planById = (id: PlanId): Plan | undefined => PLANS.find((plan) => plan.id === id);
+
 const money = (amount: number) => `$${amount.toLocaleString("en-US")}`;
+
+// A whole-dollar or cents amount as the screens show it ("$149", "$499"). Every price on a billing screen goes through here.
+export const formatUsd = (amount: number): string => money(amount);
+export const formatUsdCents = (cents: number): string => (cents % 100 === 0 ? money(cents / 100) : `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+
+// Audit limits per app (the database enforces them; these are the words). Free: 1 every 7 days. Paid: 20 a day.
+export const AUDIT_LIMITS = { freeEveryDays: 7, paidPerDay: 20 } as const;
+
+// Fix Pack length in days (the database sets the end date; this is the word on the paywall).
+export const FIX_PACK_DAYS = 30;
 
 // The price as the page shows it, split in two so the amount can be big and the unit small.
 export function formatPrice(price: Price): { amount: string; unit: string } {

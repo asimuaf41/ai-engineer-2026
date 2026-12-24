@@ -1,6 +1,7 @@
 // Every workflow this app serves, in one list (the route hands it to Inngest).
 import { auditWorkflow } from "./audit";
 import { makeFixWorkflow, openPrWorkflow } from "./fix";
+import { digestOrgWorkflow, digestWeeklyWorkflow } from "./digest";
 import { sweepWorkflow } from "./sweep";
 
-export const functions = [auditWorkflow, makeFixWorkflow, openPrWorkflow, sweepWorkflow];
+export const functions = [auditWorkflow, makeFixWorkflow, openPrWorkflow, sweepWorkflow, digestWeeklyWorkflow, digestOrgWorkflow];
