@@ -7,7 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { RefObject } from "react";
 import { type CheckoutAction, FixPackOffer, GuardianOffer } from "@/components/billing/offer-cards";
 import { startCheckout } from "@/lib/billing/checkout";
-import type { NeedsPlanNeed } from "@/lib/billing/errors";
+import { FIX_PACK_PAUSED_TEXT, type NeedsPlanNeed } from "@/lib/billing/errors";
 
 // "Fixes need a plan". Opened when "Fix it" comes back with needs_plan. Two cards: the Fix Pack (just this app, 30 days) and Guardian
 // (highlighted). The dialog is Radix underneath, so Escape closes it, Tab stays inside it, and focus goes back to the button that opened it.
@@ -56,13 +56,15 @@ export function PaywallSheet({
                   transition={transition}
                 >
                   <div className="flex flex-col gap-1">
-                    <DialogTitle className="text-lg font-semibold">{need === "guardian" ? "This needs Guardian" : "Fixes need a plan"}</DialogTitle>
+                    <DialogTitle className="text-lg font-semibold">{need === "guardian" ? "This needs Guardian" : need === "fix_pack_paused" ? "Your Fix Pack is paused" : "Fixes need a plan"}</DialogTitle>
                     <DialogDescription className="text-sm text-muted-foreground">
-                      Pick one for this app. Your free report stays as it is, and nothing is charged until you finish checkout.
+                      {need === "fix_pack_paused"
+                        ? `${FIX_PACK_PAUSED_TEXT} Guardian works for this app in the meantime.`
+                        : "Pick one for this app. Your free report stays as it is, and nothing is charged until you finish checkout."}
                     </DialogDescription>
                   </div>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {need === "guardian" ? null : <FixPackOffer appId={appId} checkout={checkout} />}
+                    {need === "fix_pack_or_guardian" ? <FixPackOffer appId={appId} checkout={checkout} /> : null}
                     <GuardianOffer appId={appId} checkout={checkout} emphasized />
                   </div>
                   <div className="flex justify-end">

@@ -24,7 +24,10 @@ who may talk to Stripe and that the app only uses the gated doors.
 - Read the **raw text** (`request.text()`) and check the signature on it before anything parses it. `proxy.ts` skips this route.
 - **400** = missing or bad signature. **200** = done, a duplicate, or not ours. **500 only for a real failure** (database, Stripe, our own secret missing,
   out of time, a known event we can't read): Stripe then sends it again. Every write must be safe to repeat.
-- **Disputes:** `charge.dispute.created` is flagged for a person; `closed` with `lost` takes a Fix Pack back, anything else paid is flagged.
+- **Disputes:** a Fix Pack is `disputed` (paused, not for sale) while the bank decides, then restored (won) or `refunded` (lost). We act on the
+  status Stripe has **now**, never the event's copy, and `refunded` never comes back. Guardian and Expert disputes are flagged for a person.
+- **Payment-failed emails:** `past_due` sends `billing/guardian.past_due` (id `pastdue-<subId>-<periodEnd>`). Email 1 now, email 2 after 3 days,
+  both checked at send time. One claim row and one Resend key per person and step; the reminder's key has `-2`.
 - Logs carry ids and status words, never the payload. Not every `ignored` result is flagged for a person, so if a payment seems missing, check the
   event's row and Stripe.
 

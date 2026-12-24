@@ -128,6 +128,13 @@ function world(over: Partial<WebhookDeps> = {}) {
       return true;
     },
     entitlementExists: async () => true,
+    retrieveDispute: async () => ({ status: "needs_response" }),
+    setDisputeState: async (_org, ref, state) => {
+      const result = state === "open" ? "disputed" : state === "lost" ? "refunded" : "restored";
+      writeRow(ref, result);
+      return result;
+    },
+    notifyPastDue: async () => {},
     log: { info: (m) => logs.push(m), warn: (m) => logs.push(m), error: (m) => logs.push(m) },
     ...over,
   };
@@ -540,9 +547,25 @@ test("the guard itself: 'processed' with no row change is caught", async () => {
 const dispute = (over: Record<string, unknown> = {}) => ({ id: "dp_1", object: "dispute", payment_intent: "pi_1", status: "needs_response", ...over });
 const deliverTo = (w: ReturnType<typeof world>, type: string, object: unknown) => handleWebhookWith(w.deps, signed(eventOf(type, object)));
 
-test("a new dispute is shouted about and left as a failed row for a person", async () => {
-  const w = world();
+// The status comes from Stripe NOW, never from the copy in the event, so the order of events does not matter.
+function disputes(status: string, result: "disputed" | "restored" | "expired" | "refunded" | "unchanged" | "missing", over: Partial<WebhookDeps> = {}) {
+  const calls: string[] = [];
+  const w = world({
+    retrieveDispute: async () => ({ status }),
+    setDisputeState: async (_org, ref, state) => {
+      calls.push(`${state}:${ref}`);
+      if (result !== "unchanged" && result !== "missing") writeRow(ref, result);
+      return result;
+    },
+    ...over,
+  });
+  return { w, calls };
+}
+
+test("a new dispute pauses the Fix Pack and says a person must answer it", async () => {
+  const { w, calls } = disputes("needs_response", "disputed");
   assert.equal((await deliverTo(w, "charge.dispute.created", dispute())).status, 200);
+  assert.deepEqual(calls, ["open:pi_1"]);
   assert.equal(w.finished[0]?.status, "failed");
   assert.match(w.logs.join("\n"), /ATTENTION.*dp_1/);
 });
@@ -554,17 +577,37 @@ test("a new dispute on a Guardian payment (no org on it) is shouted about too", 
   assert.match(w.logs.join("\n"), /ATTENTION.*dp_1/);
 });
 
-test("a LOST dispute takes a Fix Pack back", async () => {
-  const revoked: string[] = [];
-  const w = world({ revokeEntitlement: async (_org, ref) => (revoked.push(ref), writeRow(ref, "refunded"), true) });
+test("a lost dispute takes the Fix Pack back", async () => {
+  const { w, calls } = disputes("lost", "refunded");
   await deliverTo(w, "charge.dispute.closed", dispute({ status: "lost" }));
-  assert.deepEqual(revoked, ["pi_1"]);
+  assert.deepEqual(calls, ["lost:pi_1"]);
   assert.equal(w.finished[0]?.status, "processed");
 });
 
-test("a lost dispute that comes before the Fix Pack is recorded is retried", async () => {
-  const w = world({ revokeEntitlement: async () => false, entitlementExists: async () => false });
-  assert.equal((await deliverTo(w, "charge.dispute.closed", dispute({ status: "lost" }))).status, 500);
+test("a won, closed-warning or prevented dispute restores the Fix Pack", async () => {
+  for (const status of ["won", "warning_closed", "prevented"]) {
+    const { w, calls } = disputes(status, "restored");
+    await deliverTo(w, "charge.dispute.closed", dispute({ status }));
+    assert.deepEqual(calls, ["won:pi_1"], status);
+  }
+});
+
+test("a late 'created' for a dispute that is already won never pauses the pack", async () => {
+  const { w, calls } = disputes("won", "unchanged");
+  await deliverTo(w, "charge.dispute.created", dispute({ status: "needs_response" }));
+  assert.deepEqual(calls, ["won:pi_1"]);
+  assert.equal(w.finished[0]?.status, "ignored");
+});
+
+test("a dispute before the Fix Pack is recorded is retried (500)", async () => {
+  const { w } = disputes("needs_response", "missing", { entitlementExists: async () => false });
+  assert.equal((await deliverTo(w, "charge.dispute.created", dispute())).status, 500);
+});
+
+test("a dispute for a deleted app is 200 with a note", async () => {
+  const { w } = disputes("needs_response", "missing", { appExists: async () => false });
+  assert.equal((await deliverTo(w, "charge.dispute.created", dispute())).status, 200);
+  assert.match(w.finished[0]?.note ?? "", /no longer exists/);
 });
 
 test("a lost Guardian or Expert dispute is for a person", async () => {
@@ -576,8 +619,8 @@ test("a lost Guardian or Expert dispute is for a person", async () => {
   }
 });
 
-test("a WON dispute changes nothing", async () => {
-  const w = world({ revokeEntitlement: async () => assert.fail("must not revoke") });
+test("a WON dispute on a Guardian payment changes nothing", async () => {
+  const w = world({ paymentIntentMetadata: async () => ({}), setDisputeState: async () => assert.fail("not a Fix Pack") });
   await deliverTo(w, "charge.dispute.closed", dispute({ status: "won" }));
   assert.equal(w.finished[0]?.status, "ignored");
 });
@@ -606,4 +649,33 @@ test("a subscription that is still live for a deleted app is a FAILED row that s
   const done = world({ appExists: async () => false });
   await deliverTo(done, "customer.subscription.deleted", subscription({ status: "canceled" }));
   assert.equal(done.finished[0]?.status, "ignored");
+});
+
+// ───────────── past_due: the two emails start ─────────────
+const PERIOD_END = new Date(1_900_000_000 * 1000).toISOString();
+
+test("a subscription that just became past_due asks for the emails, with ids only", async () => {
+  const sent: unknown[] = [];
+  const w = world({ notifyPastDue: async (data) => void sent.push(data) });
+  w.setApply("updated");
+  await deliverTo(w, "customer.subscription.updated", subscription({ status: "past_due" }));
+  assert.deepEqual(sent, [{ orgId: ORG, appId: APP, subscriptionId: "sub_1", periodEnd: PERIOD_END }]);
+});
+
+test("no email is asked for an active subscription or an old event", async () => {
+  for (const [status, apply] of [["active", "updated"], ["past_due", "stale"], ["past_due", "ignored"]] as const) {
+    const w = world({ notifyPastDue: async () => assert.fail(`${status}/${apply}`) });
+    w.setApply(apply);
+    assert.equal((await deliverTo(w, "customer.subscription.updated", subscription({ status }))).status, 200);
+  }
+});
+
+test("if the email request can't be sent, answer 500 so Stripe tries again", async () => {
+  const w = world({
+    notifyPastDue: async () => {
+      throw new Error("inngest down");
+    },
+  });
+  w.setApply("updated");
+  assert.equal((await deliverTo(w, "customer.subscription.updated", subscription({ status: "past_due" }))).status, 500);
 });

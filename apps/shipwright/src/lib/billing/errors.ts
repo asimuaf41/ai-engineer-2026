@@ -11,18 +11,26 @@
 
 export type BillingOperation = "fix" | "audit";
 
-export type NeedsPlanNeed = "fix_pack_or_guardian" | "guardian";
+export type NeedsPlanNeed = "fix_pack_or_guardian" | "guardian" | "fix_pack_paused";
 
 export type NeedsPlanResult = { error: "needs_plan"; need: NeedsPlanNeed };
 // `nextFreeAuditAt` is an ISO string from getAppBilling(...).audit.nextFreeAuditAt; null when there is no date (a paid app's daily limit).
 export type AuditLimitResult = { error: "audit_limit"; nextFreeAuditAt: string | null };
 export type BillingFailedResult = { error: "billing_failed" };
 
+export const FIX_PACK_PAUSED_TEXT = "Your bank is reviewing this payment. Fixes are paused until it's settled.";
+
+const NEEDS_PLAN_MESSAGE: Record<NeedsPlanNeed, string> = {
+  fix_pack_or_guardian: "Fixes need a Fix Pack or Guardian for this app.",
+  guardian: "This needs Guardian for this app.",
+  fix_pack_paused: FIX_PACK_PAUSED_TEXT,
+};
+
 export class NeedsPlanError extends Error {
   need: NeedsPlanNeed;
 
   constructor(need: NeedsPlanNeed) {
-    super(need === "guardian" ? "This needs Guardian for this app." : "Fixes need a Fix Pack or Guardian for this app.");
+    super(NEEDS_PLAN_MESSAGE[need]);
     this.name = "NeedsPlanError";
     this.need = need;
   }
@@ -79,6 +87,7 @@ export const billingFailedResult = (): BillingFailedResult => ({ error: "billing
 // The EARLY plan check, from what getAppBilling read (only `fixesAllowed` is needed). It runs in the action before anything is spent
 // (an AI-fix slot, a row, an event). null billing = "not your app or no such app": no answer here, the database gate decides.
 // The database gate stays the real door; this only saves the work that would come before it.
-export function needsPlanForFix(billing: { fixesAllowed: boolean } | null): NeedsPlanError | null {
-  return billing !== null && !billing.fixesAllowed ? new NeedsPlanError("fix_pack_or_guardian") : null;
+export function needsPlanForFix(billing: { fixesAllowed: boolean; fixPackDisputed?: boolean } | null): NeedsPlanError | null {
+  if (billing === null || billing.fixesAllowed) return null;
+  return new NeedsPlanError(billing.fixPackDisputed ? "fix_pack_paused" : "fix_pack_or_guardian");
 }

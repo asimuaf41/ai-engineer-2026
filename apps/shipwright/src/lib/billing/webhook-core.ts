@@ -32,6 +32,11 @@ export type WebhookDeps = {
   paymentIntentMetadata(paymentIntentId: string): Promise<Record<string, string>>;
   revokeEntitlement(orgId: string, sourceRef: string): Promise<boolean>;
   entitlementExists(orgId: string, sourceRef: string): Promise<boolean>;
+  // The dispute as Stripe has it NOW (the event's copy may be old).
+  retrieveDispute(disputeId: string): Promise<{ status: string }>;
+  setDisputeState(orgId: string, sourceRef: string, state: "open" | "won" | "lost"): Promise<"disputed" | "restored" | "expired" | "refunded" | "unchanged" | "missing">;
+  // Starts the "payment failed" emails.
+  notifyPastDue(data: { orgId: string; appId: string; subscriptionId: string; periodEnd: string }): Promise<void>;
   log: { info(message: string): void; warn(message: string): void; error(message: string): void };
 };
 
@@ -190,7 +195,14 @@ async function handleSubscription(deps: WebhookDeps, event: WebhookEvent): Promi
   const over = subscription.status === "canceled" || subscription.status === "incomplete_expired";
   if (!(await deps.appExists(orgId, appId))) return appGone(deps, event, orgId, over ? null : subscription.id);
   // event.created is when Stripe made the event. The database ignores an event older than the newest one it has applied.
-  return fromApply(deps, await deps.applySubscription(subscription, new Date(event.created * 1000)), orgId);
+  const status = await deps.applySubscription(subscription, new Date(event.created * 1000));
+  const periodEnd = subscription.items.data[0]?.current_period_end;
+  // Only when we really applied it. If this throws, we answer 500 and Stripe sends the event again: applying twice is safe, and the
+  // emails have their own "once" (event id and claim row).
+  if ((status === "created" || status === "updated") && subscription.status === "past_due" && periodEnd !== undefined) {
+    await deps.notifyPastDue({ orgId, appId, subscriptionId: subscription.id, periodEnd: new Date(periodEnd * 1000).toISOString() });
+  }
+  return fromApply(deps, status, orgId);
 }
 
 // Takes a Fix Pack back after its money went back (a refund, or a dispute we lost).
@@ -232,17 +244,39 @@ async function handleRefund(deps: WebhookDeps, event: WebhookEvent): Promise<Out
   return { final: "ignored", orgId };
 }
 
+// What Stripe's dispute status means for us. Everything not settled (warnings and reviews too) is "open".
+const disputeState = (status: string): "open" | "won" | "lost" =>
+  status === "lost" ? "lost" : status === "won" || status === "warning_closed" || status === "prevented" ? "won" : "open";
+
+// A Fix Pack is paused while the bank decides, then restored or taken back. The database applies the rules (a refunded pack never
+// comes back), and we tell it the status Stripe has NOW, so a late or repeated event can't undo a newer one.
+async function fixPackDispute(deps: WebhookDeps, disputeId: string, orgId: string, appId: string | undefined, paymentIntentId: string): Promise<Outcome> {
+  const state = disputeState((await deps.retrieveDispute(disputeId)).status);
+  const result = await deps.setDisputeState(orgId, paymentIntentId, state);
+  if (result === "missing") {
+    if (appId && !(await deps.appExists(orgId, appId))) return { final: "ignored", orgId, note: "app no longer exists; a disputed payment, a person looks" };
+    // The pack is not recorded yet. Saying "done" would let the late grant switch it on during the dispute.
+    throw new SafeFailure("the dispute came before the Fix Pack was recorded; Stripe will send it again");
+  }
+  // While it is open a person has a deadline to answer it, so the row stays "failed" (200: a retry would change nothing), where it is found.
+  if (state === "open") {
+    deps.log.error(`[billing] ATTENTION: a payment is disputed. Answer it in the Stripe dashboard (dispute ${disputeId}, org ${orgId}).`);
+    return { final: "failed", orgId, note: `disputed: ${disputeId} (${result}); answer it in Stripe` };
+  }
+  if (result === "unchanged") return { final: "ignored", orgId };
+  return { final: "processed", orgId, note: `dispute ${disputeId}: ${result}` };
+}
+
 // A dispute (chargeback) is money the bank may take back. A new one needs a person quickly: Stripe gives a deadline to answer.
 async function handleDispute(deps: WebhookDeps, event: WebhookEvent): Promise<Outcome> {
   const dispute = read(DisputeSchema, event);
   const closed = event.type === "charge.dispute.closed";
-  // Won, or closed without money moving: nothing to do.
-  if (closed && dispute.status !== "lost") return { final: "ignored", orgId: null };
-
   const paymentIntentId = idOf(dispute.payment_intent);
   const { orgId, appId, item } = await paymentOwner(deps, paymentIntentId);
-  if (closed && orgId && paymentIntentId && item === "fix_pack") return takeBackFixPack(deps, orgId, appId, paymentIntentId);
+  if (orgId && paymentIntentId && item === "fix_pack") return fixPackDispute(deps, dispute.id, orgId, appId, paymentIntentId);
 
+  // Guardian and Expert: nothing changes by itself.
+  if (closed && disputeState(dispute.status) !== "lost") return { final: "ignored", orgId: null };
   const what = closed ? "a dispute was LOST. Cancel the plan by hand if it is still on" : "a payment is disputed. Answer it in the Stripe dashboard";
   deps.log.error(`[billing] ATTENTION: ${what} (dispute ${dispute.id}, org ${orgId ?? "unknown"}).`);
   return { final: "failed", orgId, note: `${closed ? "dispute lost" : "disputed"}: ${dispute.id}; a person must look` };

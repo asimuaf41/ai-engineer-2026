@@ -58,7 +58,8 @@ export async function startCheckout(input: CheckoutInput): Promise<CheckoutResul
       return { error: "payment_unavailable" };
     }
     if (billing?.guardian) return { error: "already_guardian" };
-    if (item === "fix_pack" && billing?.fixPack) return { error: "already_paid" };
+    // A disputed pack counts as bought: nobody pays twice while the bank decides.
+    if (item === "fix_pack" && (billing?.fixPack || billing?.fixPackDisputed)) return { error: "already_paid" };
   }
 
   const admin = createAdminClient();

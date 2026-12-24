@@ -281,3 +281,38 @@ Not your area: RLS policies, performance, AI costs.
 3. Is every id, level and limit written down (and enforced by the schema or the code, not only by the prompt)?
 4. Can the agent say "nothing found", and does the text keep its bar when it does?
 5. Did I bump the version and run the eval, so I can see whether it got better or worse?
+
+## Billing: disputed Fix Pack (Day 21)
+
+```
+GOAL: a disputed Fix Pack is paused, and settled when the dispute closes.
+CONTEXT: lib/billing/webhook-core.ts (handleDispute, takeBackFixPack), server.revoke_entitlement, the billing page.
+CONTRACT: server.set_dispute_state(org, provider, source_ref, open|won|lost) -> disputed|restored|expired|refunded|unchanged|missing
+RULES:
+- New migration only. Never edit an applied one.
+- Use the status Stripe has NOW, never the event's copy (events arrive in any order).
+- refunded never comes back. Access is decided in the database, never with plan ===.
+EVENTS: | event | when | change | twice | late / early |
+| dispute.created | payment disputed | active -> disputed | no-op | refunded: ignore. before the grant: 500 |
+| dispute.closed won | bank sides with us | disputed -> active (expired after day 30) | no-op | nothing disputed: ignore |
+| dispute.closed lost | money gone | -> refunded | no-op | before the grant: 500 |
+| anything else | | nothing, 200 | | |
+STATES: add fix_pack_disputed (banner "paused", no Fix Pack button, members see the banner).
+ON FAILURE: 500 only for "before the grant" and database or Stripe errors.
+PROOF: pgTAP for every row; a late "created" after "won" changes nothing; a real row changes; preview of the paused state.
+```
+
+## Billing: "payment failed" emails (Day 21)
+
+```
+GOAL: email owners and admins when Guardian becomes past_due, and once more 3 days later only if it still is.
+CONTEXT: inngest/functions/digest.ts and lib/digest/send.ts (claim, then key, then mark sent).
+RULES: every side effect in a step; step ids never change; check the status inside the send step; no address in logs or step results.
+EVENTS: | subscription.updated -> past_due | send billing/guardian.past_due, id pastdue-<sub>-<periodEnd> | same id: dropped | not past_due at send time: nothing |
+STEPS: | step | does | writes | runs twice | fails | founder sees |
+| send-1 | email if still past_due | claim, sent | claim says done | 429/5xx retry 3x | "payment failed" + billing link |
+| wait-3-days | sleep 3d | nothing | timer kept | - | - |
+| send-2 | same check, same period | claim step 2 | key ends -2 | same | reminder |
+LIMITS: 2 emails per person per period, 3 days apart, 3 retries, 1 run per subscription.
+PROOF: fake-step test (paid before day 3 = 1 email; still past_due = 2; replay = no 3rd); pgTAP for claim_dunning with two orgs.
+```

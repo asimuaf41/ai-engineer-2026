@@ -49,6 +49,7 @@ export const env = createEnv({
     VERCEL_PROJECT_PRODUCTION_URL: z.string().optional(),
     // Weekly digest (Day 20 level-up). Resend's API key; without it the digest runs in log-only mode (counts only, no email sent).
     RESEND_API_KEY: z.string().startsWith("re_", 'RESEND_API_KEY must start with "re_".').optional(),
+    // Both are also used by the "payment failed" emails (Day 21), which need both in production.
     // Who the digest comes from, e.g. "Shipwright <digest@yourdomain.com>" (a domain verified in Resend). Default: Resend's test sender.
     DIGEST_FROM: z.string().min(3).optional(),
     // Signs the one-click unsubscribe links. Without it no digest is sent (a link we can't verify is a link we can't honour).

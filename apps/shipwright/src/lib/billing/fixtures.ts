@@ -15,7 +15,7 @@ export const PREVIEW_EXPERT_ROWS: ExpertRow[] = [
 // One Expert request in one state each (quoted, new, paid), for the state tests.
 const [QUOTED, REQUESTED, PAID] = PREVIEW_EXPERT_ROWS as [ExpertRow, ExpertRow, ExpertRow];
 
-export const BILLING_FIXTURE_NAMES = ["free", "confirming", "confirming-paid", "still-confirming", "fix-pack", "guardian", "canceling", "past-due", "member", "expert-requested", "expert-quoted", "expert-paid", "loading"] as const;
+export const BILLING_FIXTURE_NAMES = ["free", "confirming", "confirming-paid", "still-confirming", "fix-pack", "disputed", "guardian", "canceling", "past-due", "member", "expert-requested", "expert-quoted", "expert-paid", "loading"] as const;
 export type BillingFixtureName = (typeof BILLING_FIXTURE_NAMES)[number];
 export const isBillingFixtureName = (value: unknown): value is BillingFixtureName => BILLING_FIXTURE_NAMES.some((name) => name === value);
 
@@ -27,6 +27,7 @@ export const BILLING_FIXTURES: Record<Exclude<BillingFixtureName, "loading">, { 
   "confirming-paid": { billing: FREE, isAdmin: true, sessionId: "cs_test_previewpaidok0001" },
   "still-confirming": { billing: FREE, isAdmin: true, sessionId: "cs_test_previewwaiting0002" },
   "fix-pack": { billing: { ...FREE, plan: "fix_pack", fixesAllowed: true, fixPack: { endsAt: "2027-01-18T00:00:00Z" }, audit: { blockedReason: null, nextFreeAuditAt: null } }, isAdmin: true, sessionId: null },
+  disputed: { billing: { ...FREE, fixPackDisputed: true }, isAdmin: true, sessionId: null },
   guardian: { billing: GUARDIAN, isAdmin: true, sessionId: null },
   canceling: { billing: { ...GUARDIAN, guardian: { status: "active", periodEnd: "2027-01-19T00:00:00Z", cancelAtPeriodEnd: true } }, isAdmin: true, sessionId: null },
   "past-due": { billing: { ...GUARDIAN, guardian: { status: "past_due", periodEnd: "2027-01-19T00:00:00Z", cancelAtPeriodEnd: false } }, isAdmin: true, sessionId: null },

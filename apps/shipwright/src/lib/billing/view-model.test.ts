@@ -9,6 +9,19 @@ const GUARDIAN: AppBilling = { ...FREE, plan: "guardian", fixesAllowed: true, gu
 const CANCELING: AppBilling = { ...GUARDIAN, guardian: { status: "active", periodEnd: "2027-01-19T00:00:00Z", cancelAtPeriodEnd: true } };
 const PAST_DUE: AppBilling = { ...GUARDIAN, guardian: { status: "past_due", periodEnd: "2027-01-19T00:00:00Z", cancelAtPeriodEnd: false } };
 
+test("a disputed Fix Pack: paused, no second purchase, Guardian still offered", () => {
+  const view = billingView({ ...FREE, fixPackDisputed: true }, true);
+  assert.equal(view.state, "fix_pack_disputed");
+  assert.equal(view.title, "Fix Pack · Paused");
+  assert.deepEqual(view.options, { fixPack: false, guardian: true });
+  assert.equal(view.banner?.tone, "warning");
+  assert.equal(view.features.find((f) => f.label === "Fix pull requests")?.on, false);
+  assert.ok(view.features.some((f) => f.label.startsWith("1 audit every")));
+  assert.equal(billingView({ ...FREE, fixPackDisputed: true }, false).banner?.tone, "warning");
+  // Guardian wins: it works, so nothing is paused for this app.
+  assert.equal(billingState({ ...GUARDIAN, fixPackDisputed: true }), "guardian_active");
+});
+
 test("the state comes from the guardian and the pack, in that order", () => {
   assert.equal(billingState(FREE), "free");
   assert.equal(billingState(PACK), "fix_pack");

@@ -326,3 +326,14 @@ test("unpaid Guardian: the plan read says so, so Manage billing can still be sho
   ok(await sync("sub_fixture_portal", "unpaid", "2026-12-24T00:00:01Z"), "unpaid");
   assert.equal(await read(), true);
 });
+
+// ───────────── Disputes: the row in the database changes ─────────────
+test("a disputed Fix Pack is paused, restored when won, and refunded when lost", async () => {
+  const dispute = (state: string) => admin.schema("server").rpc("set_dispute_state", { p_org_id: ORG, p_provider: "stripe", p_source_ref: "pi_fixture_dispute", p_state: state });
+  const status = async () => (ok(await admin.from("entitlements").select("status").eq("source_ref", "pi_fixture_dispute").single(), "read").data as { status: string }).status;
+  ok(await admin.schema("server").rpc("grant_fix_pack", { p_org_id: ORG, p_app_id: APP, p_provider: "stripe", p_source_ref: "pi_fixture_dispute", p_amount_cents: 14900, p_currency: "usd" }), "grant");
+  for (const [state, result, after] of [["open", "disputed", "disputed"], ["won", "restored", "active"], ["open", "disputed", "disputed"], ["lost", "refunded", "refunded"], ["won", "unchanged", "refunded"]] as const) {
+    assert.equal(ok(await dispute(state), state).data, result);
+    assert.equal(await status(), after);
+  }
+});
