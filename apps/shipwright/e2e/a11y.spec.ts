@@ -84,7 +84,7 @@ const PAGES = [
   // The app settings page (Live checks), in each of its states.
   ...["admin", "empty", "verified", "sandbox", "errors", "member", "loading"].map((state) => `/design/settings?state=${state}`),
   // The billing page (Day 21), in each of its states, and with the paywall sheet open.
-  ...["free", "confirming", "still-confirming", "fix-pack", "guardian", "canceling", "past-due", "member", "expert-requested", "expert-quoted", "expert-paid", "loading"].map((state) => `/design/billing?state=${state}`),
+  ...["free", "confirming", "still-confirming", "fix-pack", "disputed", "guardian", "canceling", "past-due", "member", "expert-requested", "expert-quoted", "expert-paid", "loading"].map((state) => `/design/billing?state=${state}`),
   "/design/billing?state=free&paywall=open",
   // The fix review page, in each of its states.
   ...["review", "member", "unreadable", "human-check", "generating", "start-failed", "opening", "public", "approved", "needs-permission", "failed", "ai-gave-up", "template-gave-up", "stale", "discarded", "opened", "merged", "closed", "loading"].map((state) => `/design/fix?state=${state}`),

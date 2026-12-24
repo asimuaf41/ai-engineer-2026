@@ -275,6 +275,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"dunning_sends": {
+                  Row: {
+                    "created_at": string,"org_id": string,"period_end": string,"provider_id": string | null,"sent_at": string | null,"status": string,"step": number,"subscription_ref": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"org_id": string,"period_end": string,"provider_id"?: string | null,"sent_at"?: string | null,"status"?: string,"step": number,"subscription_ref": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"org_id"?: string,"period_end"?: string,"provider_id"?: string | null,"sent_at"?: string | null,"status"?: string,"step"?: number,"subscription_ref"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "dunning_sends_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"entitlements": {
                   Row: {
                     "amount_cents": number | null,"app_id": string,"cancel_at_period_end": boolean,"created_at": string,"currency": string | null,"ends_at": string | null,"id": string,"kind": string,"org_id": string,"provider": string,"provider_updated_at": string | null,"source_ref": string,"starts_at": string,"status": string,"updated_at": string
@@ -604,6 +624,9 @@ isOneToOne: false
 "claim_digest":
 { Args: { "p_org_id": string,"p_user_id": string,"p_week": string }; Returns: string
                            },
+"claim_dunning":
+{ Args: { "p_org_id": string,"p_period_end": string,"p_step": number,"p_subscription_ref": string,"p_user_id": string }; Returns: string
+                           },
 "claim_fix_for_pr":
 { Args: { "p_fix_id": string,"p_org_id": string }; Returns: undefined
                            },
@@ -618,6 +641,9 @@ isOneToOne: false
                            },
 "discard_fix":
 { Args: { "p_fix_id": string,"p_org_id": string,"p_user_id": string }; Returns: undefined
+                           },
+"dunning_target":
+{ Args: { "p_org_id": string,"p_subscription_ref": string }; Returns: Json
                            },
 "expire_entitlements":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -654,6 +680,9 @@ isOneToOne: false
                            },
 "mark_digest_sent":
 { Args: { "p_org_id": string,"p_provider_id": string,"p_user_id": string,"p_week": string }; Returns: undefined
+                           },
+"mark_dunning_sent":
+{ Args: { "p_org_id": string,"p_period_end": string,"p_provider_id": string,"p_step": number,"p_subscription_ref": string,"p_user_id": string }; Returns: undefined
                            },
 "mark_expert_paid":
 { Args: { "p_amount_cents": number,"p_org_id": string,"p_payment_ref": string,"p_request_id": string }; Returns: string
@@ -710,6 +739,9 @@ isOneToOne: false
                            },
 "set_connection_status":
 { Args: { "p_connection_id": string,"p_org_id": string,"p_status": string }; Returns: boolean
+                           },
+"set_dispute_state":
+{ Args: { "p_org_id": string,"p_provider": string,"p_source_ref": string,"p_state": string }; Returns: string
                            },
 "set_fix_pr_state":
 { Args: { "p_fix_id": string,"p_org_id": string,"p_state": string }; Returns: undefined

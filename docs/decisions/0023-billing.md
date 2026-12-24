@@ -32,6 +32,7 @@ testing in Stripe's test mode.
 - **Day 25 push audits use `gated_queue_scan` with trigger `'push'`.**
 - **Day 26 the mobile app reads the plan from the API.**
 - **Fix Packs end by time, not by an event.** Access already checks the date; the sweeper writes `expired` down every 10 minutes.
-- **Left to a person:** Guardian refunds, a refunded Expert payment, a second Expert payment and disputes are flagged or left alone. Money going
-  back on a Fix Pack (full refund or lost dispute) takes access back by itself.
+- **Left to a person:** Guardian refunds, a refunded Expert payment, a second Expert payment, and Guardian or Expert disputes. A Fix Pack is
+  handled by itself: paused while disputed, restored when won, taken back when lost or fully refunded.
+- **Failed renewals** get two emails from us (now, and 3 days later if still unpaid), so Stripe's own failed-payment emails must be switched off in the Dashboard (test and live mode).
 - **Guard rails:** hook rule 21, `.claude/rules/billing.md`, and contract tests that read the row after real Stripe events.

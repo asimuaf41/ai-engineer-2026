@@ -26,6 +26,14 @@ test("state fix pack", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Start Guardian/ }).first()).toBeVisible();
 });
 
+test("state fix pack disputed: paused, no second Fix Pack, Guardian still offered", async ({ page }) => {
+  await open(page, "disputed");
+  await expect(plan(page, /Fix Pack · Paused/)).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Your bank is reviewing this payment." })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Buy Fix Pack/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Start Guardian/ }).first()).toBeVisible();
+});
+
 test("state guardian active", async ({ page }) => {
   await open(page, "guardian");
   await expect(plan(page, /Guardian · Active/)).toBeVisible();

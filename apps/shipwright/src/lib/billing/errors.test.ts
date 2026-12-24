@@ -92,3 +92,9 @@ test("early check: a free app needs a plan, a paid app and an unknown app pass (
   assert.equal(needsPlanForFix({ fixesAllowed: true }), null);
   assert.equal(needsPlanForFix(null), null);
 });
+
+test("a disputed pack asks for the paused paywall, not the normal one", async () => {
+  const { needsPlanForFix } = await import("./errors.ts");
+  assert.equal(needsPlanForFix({ fixesAllowed: false, fixPackDisputed: true })?.need, "fix_pack_paused");
+  assert.equal(needsPlanForFix({ fixesAllowed: true, fixPackDisputed: true }), null);
+});

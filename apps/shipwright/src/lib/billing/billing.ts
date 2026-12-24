@@ -19,6 +19,8 @@ export const AppBilling = z.object({
   fixPack: z.object({ endsAt: iso }).nullable(),
   // A Guardian whose payments Stripe gave up on: no access, but there is still something to manage in the portal.
   unpaid: z.boolean().optional(),
+  // A Fix Pack whose payment the bank is reviewing: paused, not for sale again.
+  fixPackDisputed: z.boolean().optional(),
   audit: z.object({
     // null = the next audit may start.
     blockedReason: z.enum(["free_limit", "daily_limit", "needs_guardian"]).nullable(),

@@ -6,8 +6,9 @@
 //   3. the provider's idempotency key digest-<orgId>-<isoWeek>-<userId> (a retry after a half-finished send goes out once).
 // Steps return ids, counts and one-word outcomes only: never an address or report data (they are stored and replayed).
 // Logs live inside steps too: code outside a step runs again on every replay, and a log there would repeat.
-import { DigestSendError, isDigestConfigured, listDigestOrgs, listRecipients, sendDigest, type SendOutcome } from "@/lib/digest/send";
+import { isDigestConfigured, listDigestOrgs, listRecipients, sendDigest, type SendOutcome } from "@/lib/digest/send";
 import { isoWeek } from "@/lib/digest/iso-week";
+import { EmailSendError } from "@/lib/email/resend";
 import { inngest } from "@/inngest/client";
 import { digestOrgRequested } from "@/inngest/events";
 import { cron, RetryAfterError } from "inngest";
@@ -54,12 +55,12 @@ export const digestOrgWorkflow = inngest.createFunction(
         } catch (error) {
           // A refusal that retrying can't fix (bad sender, bad address): report it and go on with the other owners.
           // Rate limits, provider outages and database errors are thrown, and Inngest retries this step.
-          if (error instanceof DigestSendError && !error.retry) {
+          if (error instanceof EmailSendError && !error.retry) {
             console.warn(`[digest] provider refused one email (status ${error.statusCode ?? "unknown"}) for week ${week}`);
             return "refused";
           }
           // Too many emails at once: wait a minute before the retry (rule 16), instead of hitting the limit again at once.
-          if (error instanceof DigestSendError && error.statusCode === 429) throw new RetryAfterError("Email rate limit", "60s");
+          if (error instanceof EmailSendError && error.statusCode === 429) throw new RetryAfterError("Email rate limit", "60s");
           throw error;
         }
       });

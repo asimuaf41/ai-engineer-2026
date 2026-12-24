@@ -21,3 +21,7 @@ export const fixApproved = eventType("fix/approved", { schema: fixEventSchema })
 // Weekly digest (Day 20 level-up). One event per org per ISO week, sent by the Monday cron with the fixed id digest-<orgId>-<isoWeek>.
 export const digestOrgSchema = z.object({ orgId: z.uuid(), isoWeek: z.string().regex(/^[0-9]{4}-W[0-9]{2}$/) });
 export const digestOrgRequested = eventType("digest/org.requested", { schema: digestOrgSchema });
+
+// Billing (Day 21). A Guardian renewal failed. Ids and the period only. The event id is pastdue-<subscriptionId>-<periodEnd>.
+export const pastDueSchema = z.object({ orgId: z.uuid(), appId: z.uuid(), subscriptionId: z.string().min(3), periodEnd: z.iso.datetime() });
+export const guardianPastDue = eventType("billing/guardian.past_due", { schema: pastDueSchema });

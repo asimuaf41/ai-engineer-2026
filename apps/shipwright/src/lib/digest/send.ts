@@ -8,8 +8,8 @@
 // Logs carry counts and codes only: never an email address, a report value or a token.
 import "server-only";
 import { SCORE_BAND_LABEL, scoreBand } from "@repo/ai/shared";
-import { Resend } from "resend";
 import { env, isProduction } from "@/env";
+import { sendEmail, TEST_SENDER } from "@/lib/email/resend";
 import { getReport } from "@/lib/report/get-report";
 import { SITE } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,26 +18,10 @@ import { buildDigest } from "./digest-core";
 import { renderDigest } from "./render";
 import { signUnsubscribe } from "./unsubscribe-token";
 
-// Resend's shared test sender: works without a verified domain, but only delivers to the Resend account's own address.
-const TEST_SENDER = "Shipwright <onboarding@resend.dev>";
-
 export class DigestDbError extends Error {
   constructor(operation: string, code: string | undefined) {
     super(`Digest ${operation} failed (code ${code ?? "unknown"})`);
     this.name = "DigestDbError";
-  }
-}
-
-// The email provider said no. `retry` = worth another try (rate limit or their server); otherwise retrying can't help.
-export class DigestSendError extends Error {
-  statusCode: number | null;
-  retry: boolean;
-
-  constructor(statusCode: number | null) {
-    super(`The email provider refused the digest (status ${statusCode ?? "unknown"})`);
-    this.name = "DigestSendError";
-    this.statusCode = statusCode;
-    this.retry = statusCode === null || statusCode === 429 || statusCode >= 500;
   }
 }
 
@@ -105,7 +89,8 @@ export async function sendDigest({ orgId, userId, isoWeek, now }: { orgId: strin
 
   let providerId = "log-only";
   if (env.RESEND_API_KEY) {
-    const { data, error } = await new Resend(env.RESEND_API_KEY).emails.send(
+    providerId = await sendEmail(
+      env.RESEND_API_KEY,
       {
         from: env.DIGEST_FROM ?? TEST_SENDER,
         to,
@@ -118,20 +103,8 @@ export async function sendDigest({ orgId, userId, isoWeek, now }: { orgId: strin
           "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
         },
       },
-      // The same key on a retry = Resend sends it once (24 h). After that, the claim row says "sent".
-      { idempotencyKey: `digest-${orgId}-${isoWeek}-${userId}` },
+      `digest-${orgId}-${isoWeek}-${userId}`,
     );
-    if (error?.name === "invalid_idempotent_request") {
-      // The same key with a different body: the first try already went out (the report changed between tries). It counts as sent.
-      providerId = "sent-on-earlier-try";
-    } else if (error?.name === "concurrent_idempotent_requests") {
-      // The first try with this key is still running at the provider: retry later, it decides.
-      throw new DigestSendError(429);
-    } else if (error || !data) {
-      throw new DigestSendError(error && "statusCode" in error && typeof error.statusCode === "number" ? error.statusCode : null);
-    } else {
-      providerId = data.id;
-    }
   } else {
     // Development without a key: the whole flow runs, nothing is sent. Counts only, never the address or the content.
     console.info(`[digest] log-only: 1 email of ${email.text.length} characters for week ${isoWeek}`);

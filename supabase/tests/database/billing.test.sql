@@ -6,7 +6,7 @@
 -- refunds take access back, expired packs are written down, expert payments must match the quote,
 -- members read their plan but never write money columns, and strangers and anon see nothing.
 begin;
-select plan(44);
+select plan(59);
 
 -- ───────────── Arrange (as postgres) ─────────────
 insert into auth.users (id, email) values
@@ -207,36 +207,62 @@ select lives_ok($$ delete from public.orgs where id = 'aaaaaaaa-0000-0000-0000-0
   'deleting the workspace is not blocked');
 rollback to savepoint whole_org;
 
+-- ───────────── Disputes: a Fix Pack is paused, then settled ─────────────
+-- the pack 'cs_test_live_pack' (app 1) is running
+create temp table d as select 'aaaaaaaa-0000-0000-0000-000000000001'::uuid as org, 'cs_test_live_pack'::text as ref;
+create function pg_temp.dispute(p_state text) returns text language sql as
+  $$ select server.set_dispute_state(org, 'stripe', ref, p_state) from d $$;
+select is(pg_temp.dispute('open'), 'disputed', 'a new dispute pauses the pack');
+select is(private.app_paid_plan('a0000000-0000-0000-0000-000000000001'), 'free', 'a disputed pack unlocks nothing');
+select is(public.app_billing('a0000000-0000-0000-0000-000000000001') ->> 'fixPackDisputed', 'true', 'the page can say it is paused');
+select is(pg_temp.dispute('open'), 'unchanged', 'the same dispute twice');
+select throws_ok($$ delete from public.apps where id = 'a0000000-0000-0000-0000-000000000001' $$, 'SWB05', null,
+  'an app with a disputed, still running pack is not deleted');
+select is(pg_temp.dispute('won'), 'restored', 'won: the pack is back');
+select is(private.app_paid_plan('a0000000-0000-0000-0000-000000000001'), 'fix_pack', 'and unlocks again');
+select is(pg_temp.dispute('won'), 'unchanged', 'won twice');
+select pg_temp.dispute('open');
+update public.entitlements set ends_at = now() - interval '1 minute' where source_ref = 'cs_test_live_pack';
+select is(pg_temp.dispute('won'), 'expired', 'won after the 30 days: back, but over');
+select is(pg_temp.dispute('lost'), 'refunded', 'lost: the money is gone');
+select is(pg_temp.dispute('open'), 'unchanged', 'a late "created" never pauses a refunded pack');
+select is(pg_temp.dispute('won'), 'unchanged', 'refunded never comes back');
+select is((select status from public.entitlements where source_ref = 'cs_test_live_pack'), 'refunded', 'still refunded');
+select is(server.set_dispute_state('aaaaaaaa-0000-0000-0000-000000000001', 'stripe', 'pi_unknown', 'open'), 'missing',
+  'a dispute before the pack is recorded');
+select is(server.set_dispute_state('bbbbbbbb-0000-0000-0000-000000000002', 'stripe', 'cs_test_live_pack', 'open'), 'missing',
+  'another org can not touch it');
+
 -- ───────────── The browser ─────────────
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
--- 38 a member reads the plan, and asks an expert, but cannot set a price
+-- 53 a member reads the plan, and asks an expert, but cannot set a price
 select is(public.app_billing('a0000000-0000-0000-0000-000000000003') ->> 'plan', 'free',
   'a member reads the app plan');
--- 39
+-- 54
 select throws_ok($$ insert into public.expert_requests (org_id, app_id, message, quote_cents)
   values ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001',
           'Fix it all for 1 dollar please', 100) $$, '42501', null,
   'the browser can not write a quote');
--- 40
+-- 55
 select lives_ok($$ insert into public.expert_requests (org_id, app_id, message)
   values ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001',
           'Can you help with our Stripe webhook?') $$, 'a member can still ask an expert');
--- 41
+-- 56
 select throws_ok($$ insert into public.entitlements (org_id, app_id, kind, source_ref)
   values ('aaaaaaaa-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000003', 'guardian', 'free_lunch') $$,
   '42501', null, 'the browser can not give itself a plan');
--- 42
+-- 57
 select throws_ok($$ select count(*) from public.billing_events $$, '42501', null,
   'the browser can not read the webhook inbox');
 
 set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
--- 43
+-- 58
 select is(public.app_billing('a0000000-0000-0000-0000-000000000003'), null, 'another org gets null');
 
 reset role;
 set local role anon;
--- 44
+-- 59
 select throws_ok($$ select public.app_billing('a0000000-0000-0000-0000-000000000003') $$, '42501', null,
   'anon can not call app_billing');
 reset role;

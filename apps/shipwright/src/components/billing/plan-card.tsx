@@ -13,7 +13,7 @@ export function PlanCard({ view, appName, manage }: { view: BillingView; appName
     <section aria-labelledby="plan-title" className="flex flex-col gap-3">
       {view.banner ? (
         <Alert variant={view.banner.tone === "warning" ? "warning" : "default"}>
-          <AlertTitle>{view.banner.tone === "warning" ? "Your payment failed" : "Guardian is ending"}</AlertTitle>
+          <AlertTitle>{view.banner.title}</AlertTitle>
           <AlertDescription>
             <DatedText line={view.banner.line} />
           </AlertDescription>

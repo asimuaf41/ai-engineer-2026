@@ -1,9 +1,10 @@
 // What the billing page shows for one app, decided in one place (Day 21, part F). Pure: no React, no server code, so tests load it.
 // The page, the preview and the tests all read this, so "which buttons does a member see?" has one answer.
 import { AUDIT_LIMITS, FIX_PACK_DAYS } from "../pricing.ts";
+import { FIX_PACK_PAUSED_TEXT } from "./errors.ts";
 import type { AppBilling } from "./billing.ts";
 
-export type BillingState = "free" | "fix_pack" | "guardian_active" | "guardian_canceling" | "past_due";
+export type BillingState = "free" | "fix_pack" | "fix_pack_disputed" | "guardian_active" | "guardian_canceling" | "past_due";
 
 // A date is carried as an ISO string and drawn by <LocalDate> (the user's locale, after the page has loaded).
 // `after` is what follows the date (for example ". You can resume in Manage billing.").
@@ -18,7 +19,7 @@ export type BillingView = {
   // "renews Jan 19", "fixes unlocked until Jan 18", "ends Jan 19"; the date part is drawn by <LocalDate>.
   status: DatedLine;
   features: BillingFeature[];
-  banner: { tone: "warning" | "info"; line: DatedLine } | null;
+  banner: { tone: "warning" | "info"; title: string; line: DatedLine } | null;
   // What can be bought on this app now. Both false for a member, and for an app that is already on Guardian.
   options: { fixPack: boolean; guardian: boolean };
   canManage: boolean; // the "Manage billing" button (admins, and only when there is a subscription to manage, also an unpaid one)
@@ -32,7 +33,8 @@ export function billingState(billing: AppBilling): BillingState {
     if (billing.guardian.status === "past_due") return "past_due";
     return billing.guardian.cancelAtPeriodEnd ? "guardian_canceling" : "guardian_active";
   }
-  return billing.fixPack ? "fix_pack" : "free";
+  if (billing.fixPack) return "fix_pack";
+  return billing.fixPackDisputed ? "fix_pack_disputed" : "free";
 }
 
 const nextAuditLine = (billing: AppBilling): DatedLine => {
@@ -44,7 +46,7 @@ const nextAuditLine = (billing: AppBilling): DatedLine => {
 
 export function billingView(billing: AppBilling, isAdmin: boolean): BillingView {
   const state = billingState(billing);
-  const paid = state !== "free";
+  const paid = state !== "free" && state !== "fix_pack_disputed";
   const guardian = state === "guardian_active" || state === "guardian_canceling" || state === "past_due";
   const periodEnd = billing.guardian?.periodEnd ?? null;
   const packEnd = billing.fixPack?.endsAt ?? null;
@@ -59,6 +61,7 @@ export function billingView(billing: AppBilling, isAdmin: boolean): BillingView 
   const titles: Record<BillingState, string> = {
     free: "Free scan",
     fix_pack: "Fix Pack",
+    fix_pack_disputed: "Fix Pack · Paused",
     guardian_active: "Guardian · Active",
     guardian_canceling: "Guardian · Ending",
     past_due: "Guardian · Payment failed",
@@ -66,6 +69,7 @@ export function billingView(billing: AppBilling, isAdmin: boolean): BillingView 
   const statuses: Record<BillingState, DatedLine> = {
     free: { text: "Fixes are locked", dateIso: null },
     fix_pack: { text: "Fixes unlocked until", dateIso: packEnd },
+    fix_pack_disputed: { text: "Fixes are paused", dateIso: null },
     guardian_active: { text: "Renews", dateIso: periodEnd },
     guardian_canceling: { text: "Ends", dateIso: periodEnd },
     past_due: { text: "Stripe is retrying your card. Fixes stay on for now.", dateIso: null },
@@ -73,9 +77,10 @@ export function billingView(billing: AppBilling, isAdmin: boolean): BillingView 
   const banners: Record<BillingState, BillingView["banner"]> = {
     free: null,
     fix_pack: null,
+    fix_pack_disputed: { tone: "warning", title: "Your Fix Pack is paused", line: { text: FIX_PACK_PAUSED_TEXT, dateIso: null } },
     guardian_active: null,
-    guardian_canceling: { tone: "info", line: { text: "Ends", dateIso: periodEnd, after: ". You can resume in Manage billing." } },
-    past_due: { tone: "warning", line: { text: "Update your card to keep Guardian.", dateIso: null } },
+    guardian_canceling: { tone: "info", title: "Guardian is ending", line: { text: "Ends", dateIso: periodEnd, after: ". You can resume in Manage billing." } },
+    past_due: { tone: "warning", title: "Your payment failed", line: { text: "Update your card to keep Guardian.", dateIso: null } },
   };
 
   return {
