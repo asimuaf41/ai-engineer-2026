@@ -19,8 +19,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { AuthMenu } from "@/components/auth/auth-menu";
+import { useAuthState } from "@/components/auth/use-auth-state";
 import { Logo } from "@/components/logo";
-import { isNavActive, NAV_LINKS } from "@/lib/nav-links";
+import { isNavActive, navLinks } from "@/lib/nav-links";
 
 // Two bars that rotate into an X. Only transform changes, so it stays smooth.
 function MenuIcon({ open }: { open: boolean }) {
@@ -46,6 +47,7 @@ function MenuIcon({ open }: { open: boolean }) {
 
 export function MobileNav({ className }: { className?: string }) {
   const pathname = usePathname();
+  const signedIn = useAuthState().status === "in";
   const [open, setOpen] = useState(false);
   // Close the drawer when the page changes (e.g. back button), without an effect: React lets us adjust state while rendering.
   const [lastPath, setLastPath] = useState(pathname);
@@ -109,7 +111,7 @@ export function MobileNav({ className }: { className?: string }) {
             }}
             className="flex flex-col gap-1"
           >
-            {NAV_LINKS.map((link) => {
+            {navLinks(signedIn).map((link) => {
               const active = isNavActive(pathname, link.href);
               return (
                 <motion.li

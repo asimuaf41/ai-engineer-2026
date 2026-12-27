@@ -12,15 +12,10 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { isSupabaseConfigured } from "@/lib/env.client";
 import { signOut } from "@/lib/auth-actions";
-import { createClient } from "@/lib/supabase/client";
-
-type State =
-  | { status: "loading" }
-  | { status: "out" }
-  | { status: "in"; email: string | null };
+import { markSignedOut, useAuthState } from "./use-auth-state";
 
 // variant "drawer": full-width rows for the phone menu. onNavigate lets the drawer close itself after a click.
 export function AuthMenu({
@@ -31,40 +26,8 @@ export function AuthMenu({
   onNavigate?: () => void;
 }) {
   const configured = isSupabaseConfigured();
-  const [state, setState] = useState<State>({ status: "loading" });
+  const state = useAuthState();
   const signOutForm = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (!configured) return;
-    const supabase = createClient();
-    let active = true;
-
-    // getClaims() checks the token's signature. (getSession() would only read the cookie.)
-    const refresh = async () => {
-      const { data } = await supabase.auth.getClaims();
-      if (!active) return;
-      const claims = data?.claims;
-      setState(
-        claims
-          ? {
-              status: "in",
-              email: typeof claims.email === "string" ? claims.email : null,
-            }
-          : { status: "out" },
-      );
-    };
-
-    void refresh();
-    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "INITIAL_SESSION") return; // already handled by the first refresh()
-      // Don't call Supabase from inside this callback (it can deadlock); do it on the next tick.
-      setTimeout(() => void refresh(), 0);
-    });
-    return () => {
-      active = false;
-      listener.subscription.unsubscribe();
-    };
-  }, [configured]);
 
   // Sign-in isn't set up on this server: show nothing rather than a button that can't work.
   if (!configured) return null;
@@ -94,7 +57,7 @@ export function AuthMenu({
     return (
       <form
         action={signOut}
-        onSubmit={() => setState({ status: "out" })}
+        onSubmit={markSignedOut}
         className="flex flex-col gap-2"
       >
         <p className="truncate text-sm text-muted-foreground">
@@ -120,7 +83,7 @@ export function AuthMenu({
       <form
         ref={signOutForm}
         action={signOut}
-        onSubmit={() => setState({ status: "out" })}
+        onSubmit={markSignedOut}
         hidden
       />
       <DropdownMenu>
