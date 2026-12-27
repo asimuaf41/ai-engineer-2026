@@ -1,21 +1,24 @@
 "use client";
 
 // The desktop links. It is a client component only because it needs the current path (usePathname)
-// to mark the active link; the active "pill" glides between links with a shared layoutId.
+// to mark the active link, and it asks who is signed in to add the "My app" link; the active "pill" glides between links with a shared layoutId.
 import { spring } from "@repo/ui/lib/motion";
 import { cn } from "@repo/ui/lib/utils";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { isNavActive, NAV_LINKS } from "@/lib/nav-links";
+import { useAuthState } from "@/components/auth/use-auth-state";
+import { isNavActive, navLinks } from "@/lib/nav-links";
 
 export function HeaderNav({ className }: { className?: string }) {
   const pathname = usePathname();
+  // Until the browser knows who you are, the signed-out links show.
+  const signedIn = useAuthState().status === "in";
 
   return (
-    <nav aria-label="Main" className={className}>
+    <nav aria-label="Main" data-signed-in={signedIn || undefined} className={className}>
       <ul className="flex items-center gap-0.5">
-        {NAV_LINKS.map((link) => {
+        {navLinks(signedIn).map((link) => {
           const active = isNavActive(pathname, link.href);
           return (
             <li key={link.href}>

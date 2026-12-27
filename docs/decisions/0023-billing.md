@@ -34,5 +34,8 @@ testing in Stripe's test mode.
 - **Fix Packs end by time, not by an event.** Access already checks the date; the sweeper writes `expired` down every 10 minutes.
 - **Left to a person:** Guardian refunds, a refunded Expert payment, a second Expert payment, and Guardian or Expert disputes. A Fix Pack is
   handled by itself: paused while disputed, restored when won, taken back when lost or fully refunded.
-- **Failed renewals** get two emails from us (now, and 3 days later if still unpaid), so Stripe's own failed-payment emails must be switched off in the Dashboard (test and live mode).
+- **Failed renewals** get two emails from us (now, and 3 days later if still unpaid), once Resend is set up. Until then Stripe's own failed-payment emails stay ON; after that, switch them off (test and live mode).
+- **A lost webhook** would leave Guardian on for ever, so a daily job (`reconcile-guardian`) asks Stripe about every Guardian whose period ended
+  more than a day ago and applies the answer. An error changes nothing. In the Dashboard, a subscription whose retries all fail must be **canceled
+  or marked unpaid**, never left past-due: that would keep access on.
 - **Guard rails:** hook rule 21, `.claude/rules/billing.md`, and contract tests that read the row after real Stripe events.

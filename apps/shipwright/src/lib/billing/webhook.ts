@@ -1,10 +1,8 @@
 // The real deps of the webhook: the admin client (Stripe has no signed-in user) and the Stripe client.
 import "server-only";
 import { env } from "@/env";
-import { inngest } from "@/inngest/client";
-import { guardianPastDue } from "@/inngest/events";
-import { pastDueKey } from "@/lib/billing/dunning-core";
 import { applyCheckoutSession, applySubscription } from "@/lib/billing/apply";
+import { notifyPastDue } from "@/lib/billing/notify";
 import { getStripe } from "@/lib/billing/stripe";
 import { classifyVerifyError, type InboxResult, handleWebhookWith, type WebhookDeps, WebhookNotConfiguredError, type WebhookResult } from "@/lib/billing/webhook-core";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -86,10 +84,7 @@ const deps: WebhookDeps = {
     if (!isDisputeResult(data)) throw new DatabaseError("set_dispute_state", "bad_answer");
     return data;
   },
-  async notifyPastDue(data) {
-    // The same id again (Stripe retries, or a second "updated" while past_due) is dropped by Inngest.
-    await inngest.send(guardianPastDue.create(data, { id: pastDueKey(data.subscriptionId, data.periodEnd) }));
-  },
+  notifyPastDue,
   log: { info: (message) => console.info(message), warn: (message) => console.warn(message), error: (message) => console.error(message) },
 };
 

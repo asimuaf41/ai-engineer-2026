@@ -337,3 +337,27 @@ test("a disputed Fix Pack is paused, restored when won, and refunded when lost",
     assert.equal(await status(), after);
   }
 });
+
+test("daily check: a cancel whose webhook was lost takes the access away, once", async () => {
+  const event = fixture("subscription-created");
+  const object = event.data.object;
+  ok(
+    await admin.schema("server").rpc("sync_guardian", {
+      p_org_id: ORG,
+      p_app_id: APP,
+      p_provider: "stripe",
+      p_subscription_ref: object.id,
+      p_provider_status: "active",
+      p_period_end: "2026-01-01T00:00:00Z",
+      p_cancel_at_period_end: false,
+      p_event_at: "2025-12-01T00:00:00Z",
+    }),
+    "seed",
+  );
+  const { reconcileGuardians } = await import("../../src/lib/billing/reconcile");
+  const canceled = async () => ({ ...object, status: "canceled" });
+
+  assert.deepEqual(await reconcileGuardians(canceled), { checked: 1, applied: 1, failed: 0 });
+  assert.equal((await readRow())?.status, "canceled");
+  assert.deepEqual(await reconcileGuardians(canceled), { checked: 0, applied: 0, failed: 0 });
+});

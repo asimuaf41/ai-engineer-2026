@@ -82,3 +82,13 @@ test("no file of the built JavaScript has a secret key", async () => {
   const found = files.flatMap((name) => findKeys(readFileSync(path.join(folder, name), "utf8"), name));
   expect(found.map((key) => `${key.path} ${key.role} ${key.preview}`)).toEqual([]);
 });
+
+// Signed out, the header is as it was: "Dashboard" is there, and there is no "My app" link.
+test("signed out, the header has Dashboard and no My app link", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const menu = page.getByRole("button", { name: "Open menu" });
+  if (await menu.isVisible()) await menu.click();
+  await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("href", "/dashboard");
+  await expect(page.getByRole("link", { name: "My app", exact: true })).toHaveCount(0);
+});

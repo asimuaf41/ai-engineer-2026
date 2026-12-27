@@ -57,3 +57,8 @@ test("an invalid workspace address in the install route goes to /onboarding, not
   expect(response.status()).toBe(307);
   expect(response.headers().location).toBe("/onboarding");
 });
+
+test("/my-apps sends a signed-out visitor to /login", async ({ page }) => {
+  await page.goto("/my-apps");
+  await expect(page).toHaveURL(/\/login(\?|$)/);
+});
