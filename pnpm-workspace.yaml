@@ -29,7 +29,7 @@ catalog:
   # AI SDK 7 ships patches almost daily: pin exact versions, upgrade on purpose.
   ai: 7.1.20
   # Day 19: durable workflows. Exact version, upgrade on purpose.
-  inngest: 4.27.0
+  inngest: 4.28.1
   "@ai-sdk/react": 4.0.216
   "@ai-sdk/anthropic": 4.0.128
   "@ai-sdk/provider": 4.0.43
