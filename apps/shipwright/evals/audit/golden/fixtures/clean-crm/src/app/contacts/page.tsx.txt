@@ -1,0 +1,30 @@
+import { userClient } from "@/lib/supabase-server";
+
+const PAGE_SIZE = 25;
+
+export default async function ContactsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const page = Math.max(1, Number((await searchParams).page ?? 1));
+  const supabase = await userClient();
+  // One query: contacts with their latest activity, paginated.
+  const { data: contacts } = await supabase
+    .from("contacts")
+    .select("id, name, company, activities(kind, created_at)")
+    .order("created_at", { ascending: false })
+    .order("created_at", { referencedTable: "activities", ascending: false })
+    .limit(1, { referencedTable: "activities" })
+    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+
+  return (
+    <ul>
+      {contacts?.map((c) => (
+        <li key={c.id}>
+          {c.name} ({c.company}) {c.activities?.[0]?.kind ?? "no activity yet"}
+        </li>
+      ))}
+    </ul>
+  );
+}

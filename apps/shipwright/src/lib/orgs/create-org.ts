@@ -1,6 +1,6 @@
 "use server";
 
-// Creates the person's first workspace. The insert is made AS THE SIGNED-IN USER (never the admin key), so the database
+// Creates a workspace (from /onboarding, and from "New workspace" in the top bar). The insert is made AS THE SIGNED-IN USER (never the admin key), so the database
 // rules do their job: the organization can only be created for the person themselves, and the database itself makes them
 // its owner (a trigger). Server Actions are public endpoints, so everything is validated again here.
 import { redirect } from "next/navigation";
@@ -27,9 +27,13 @@ export async function createOrg(_previous: CreateOrgState, formData: FormData): 
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? FAILED, name: typed };
   const { name } = parsed.data;
 
-  // Already has a workspace (a second click, or an old tab): go there instead of making another.
-  const existing = (await listMyOrgs())[0];
-  if (existing) redirect(`/o/${existing.slug}/connect`);
+  // Onboarding only: someone who already has a workspace (a second click, or an old tab) goes there instead of making another.
+  // "New workspace" in the top bar says it wants an additional one. Sending that by hand gains nothing: the database already
+  // lets a signed-in person create workspaces for themselves.
+  if (formData.get("intent") !== "additional") {
+    const existing = (await listMyOrgs())[0];
+    if (existing) redirect(`/o/${existing.slug}`);
+  }
 
   const supabase = await createClient();
   let slug = makeSlug(name);

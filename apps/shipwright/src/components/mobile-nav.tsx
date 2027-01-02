@@ -96,53 +96,56 @@ export function MobileNav({ className }: { className?: string }) {
         </div>
         <SheetDescription className="sr-only">Site navigation</SheetDescription>
 
-        <nav aria-label="Main" className="flex-1 overflow-y-auto p-3">
-          {/* Links wait 0.1s for the panel to slide in, then appear one after another. */}
-          <motion.ul
-            initial="hidden"
-            animate="visible"
-            variants={{
-              hidden: {},
-              visible: {
-                transition: {
-                  delayChildren: stagger(0.05, { startDelay: 0.1 }),
+        {/* Links and account rows scroll together: signed in, they are taller than a phone held sideways. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <nav aria-label="Main" className="grow p-3">
+            {/* Links wait 0.1s for the panel to slide in, then appear one after another. */}
+            <motion.ul
+              initial="hidden"
+              animate="visible"
+              variants={{
+                hidden: {},
+                visible: {
+                  transition: {
+                    delayChildren: stagger(0.05, { startDelay: 0.1 }),
+                  },
                 },
-              },
-            }}
-            className="flex flex-col gap-1"
-          >
-            {navLinks(signedIn).map((link) => {
-              const active = isNavActive(pathname, link.href);
-              return (
-                <motion.li
-                  key={link.href}
-                  variants={fadeUp}
-                  transition={enterTransition}
-                >
-                  <Link
-                    href={link.href}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => setOpen(false)}
-                    className={cn(
-                      "flex min-h-11 items-center rounded-lg px-3 text-base font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                      active
-                        ? "bg-accent text-foreground ring-1 ring-border"
-                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                    )}
+              }}
+              className="flex flex-col gap-1"
+            >
+              {navLinks(signedIn).map((link) => {
+                const active = isNavActive(pathname, link.href);
+                return (
+                  <motion.li
+                    key={link.href}
+                    variants={fadeUp}
+                    transition={enterTransition}
                   >
-                    {link.label}
-                  </Link>
-                </motion.li>
-              );
-            })}
-          </motion.ul>
-        </nav>
+                    <Link
+                      href={link.href}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setOpen(false)}
+                      className={cn(
+                        "flex min-h-11 items-center rounded-lg px-3 text-base font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                        active
+                          ? "bg-accent text-foreground ring-1 ring-border"
+                          : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                      )}
+                    >
+                      {link.label}
+                    </Link>
+                  </motion.li>
+                );
+              })}
+            </motion.ul>
+          </nav>
 
-        <div className="flex flex-col gap-3 border-t p-4">
-          <AuthMenu variant="drawer" onNavigate={() => setOpen(false)} />
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            Theme
-            <ThemeToggle />
+          <div className="flex flex-col gap-3 border-t p-4">
+            <AuthMenu variant="drawer" onNavigate={() => setOpen(false)} />
+            <div className="flex items-center justify-between text-sm text-muted-foreground">
+              Theme
+              <ThemeToggle />
+            </div>
           </div>
         </div>
       </SheetContent>

@@ -19,10 +19,10 @@ export default async function OrgLayout({ children, params }: Props) {
   const { org, role } = await requireOrg(slug);
   const orgs = await listMyOrgs();
 
-  // The apps of this workspace, for the "Code" link. Read as me (RLS). If it fails, the page still works, just without the link.
-  const { data, error } = await (await createClient()).from("apps").select("id, repo_full_name").eq("org_id", org.id).order("repo_full_name");
+  // The apps of this workspace, for the app menu and the quick switcher. Read as me (RLS). If it fails, the page still works without them.
+  const { data, error } = await (await createClient()).from("apps").select("id, name, repo_full_name").eq("org_id", org.id).order("repo_full_name");
   if (error) console.warn(`[org] could not list apps for the nav: code=${error.code}`);
-  const apps = (data ?? []).map((app) => ({ id: app.id, repoFullName: app.repo_full_name }));
+  const apps = (data ?? []).map((app) => ({ id: app.id, name: app.name, repoFullName: app.repo_full_name }));
 
   return (
     <>

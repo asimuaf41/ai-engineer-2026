@@ -1,8 +1,9 @@
 // The audit models: which ones exist, what they cost, and how a call is priced. Pure (no settings, no server-only), so unit tests can load it.
-// models.ts picks one with SHIPWRIGHT_AUDIT_MODEL. The model ids are NOT written here: they live in @repo/ai/models (one file for all ids).
+// AUDIT_MODEL_BY_AREA below says which agent runs on which. The model ids are NOT written here: they live in @repo/ai/models (one file for all ids).
 // Prices: Anthropic's pricing page, 2026-11-27, USD per 1M tokens. Cache write = the 5-minute price (cacheControl "ephemeral").
 import { auditProviderOptionsFor } from "@repo/ai/audit-options";
 import { AUDIT_MODEL_IDS, type AuditModelKey } from "@repo/ai/models";
+import type { Area } from "../audit/catalog.ts";
 
 export type { AuditModelKey };
 
@@ -28,6 +29,20 @@ export const AUDIT_MODELS = {
   sonnet: { key: "sonnet", id: AUDIT_MODEL_IDS.sonnet, usdPerMInput: 2, usdPerMOutput: 10, usdPerMCacheRead: 0.1, usdPerMCacheWrite: 2.5 },
   opus: { key: "opus", id: AUDIT_MODEL_IDS.opus, usdPerMInput: 4, usdPerMOutput: 20, usdPerMCacheRead: 0.2, usdPerMCacheWrite: 5 },
 } as const satisfies Record<AuditModelKey, AuditModel>;
+
+// Which model each audit agent runs on. Day 22 changes these one at a time, when the eval shows a better one is worth its price.
+export const AUDIT_MODEL_BY_AREA: Record<Area, AuditModelKey> = {
+  security: "haiku",
+  rls: "haiku",
+  performance: "haiku",
+  ai_cost: "haiku",
+  supabase_config: "haiku",
+};
+
+// SHIPWRIGHT_AUDIT_MODEL (`override`) puts EVERY area on one model while developing. Production ignores it.
+export function modelKeyForArea(area: Area, override: AuditModelKey | undefined, isProduction: boolean): AuditModelKey {
+  return (isProduction ? undefined : override) ?? AUDIT_MODEL_BY_AREA[area];
+}
 
 // What we read from the AI SDK's LanguageModelUsage (a LanguageModelUsage fits). inputTokens is the TOTAL, cache reads and writes included.
 export type UsageLike = {

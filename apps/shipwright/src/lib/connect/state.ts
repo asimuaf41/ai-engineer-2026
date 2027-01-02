@@ -9,6 +9,8 @@ export type RepoOption = {
   private: boolean;
   defaultBranch: string;
   pushedAt: string | null;
+  // Already an app in this workspace: listed, but it cannot be chosen again.
+  added?: boolean;
 };
 
 export type ProjectOption = {
@@ -18,14 +20,14 @@ export type ProjectOption = {
   status: string;
 };
 
-// Step 1. "connected" means a repository has been chosen. The installation alone is "pick_repo" or "no_repos".
+// Step 1. "connected" means this app has its repository. A new app starts at "pick_repo" or "no_repos".
 export type GitHubStep =
   | { status: "coming_soon" }
   | { status: "not_connected" }
   | { status: "pending_approval" }
   | { status: "no_repos"; installUrl: string }
   | { status: "pick_repo"; repos: RepoOption[]; installUrl: string }
-  | { status: "connected"; repo: { appId: string; fullName: string; defaultBranch: string }; installUrl: string }
+  | { status: "connected"; repo: { appId: string; fullName: string; defaultBranch: string }; installUrl: string; appCount?: number }
   | { status: "needs_reconnect" }
   | { status: "error"; code: ConnectErrorCode };
 

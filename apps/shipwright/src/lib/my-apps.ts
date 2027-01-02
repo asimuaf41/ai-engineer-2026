@@ -1,4 +1,4 @@
-// Where the header's "My app" link takes a signed-in founder. Pure code (no Next.js, no Supabase) so it is easy to test.
+// Where the account menu's "My apps" link takes a signed-in founder. Pure code (no Next.js, no Supabase) so it is easy to test.
 type Workspace = { id: string; name: string; slug: string };
 type App = { id: string; orgId: string; repoFullName: string };
 

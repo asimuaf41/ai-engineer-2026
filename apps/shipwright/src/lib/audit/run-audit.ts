@@ -3,8 +3,9 @@
 // It never throws for a problem inside the audit: whatever goes wrong, the scan is closed as "failed" with a plain message.
 import "server-only";
 import { isAuditAIConfigured } from "@/env";
-import { AUDIT_MODEL } from "@/lib/ai/models";
+import { AUDIT_MODELS, auditModelKeyFor, type AuditModelKey } from "@/lib/ai/models";
 import { recordAudit } from "@/lib/audit";
+import type { Area } from "@/lib/audit/catalog";
 import { runSpecialistLive } from "@/lib/audit/agents/live";
 import { SPECIALISTS } from "@/lib/audit/agents/specialists";
 import { finishScan, loadAuditInputs, loadLiveApp, recordAuditUsage, saveFindings, setLiveDetails, updateAgentRun } from "@/lib/audit/db";
@@ -14,10 +15,16 @@ import { proveFindings } from "@/lib/live/prove";
 
 export type { AuditInput, AuditOutcome };
 
-export async function runAudit(input: AuditInput): Promise<AuditOutcome> {
+// Only the audit eval passes these (evals/audit/run.ts). The app never does, so its behaviour is the default below.
+export type AuditOverrides = {
+  modelByArea: Partial<Record<Area, AuditModelKey>>;
+  telemetry: { isEval: true; evalRunId: string }; // for tracing: an eval's trace keeps inputs and outputs
+};
+
+export async function runAudit(input: AuditInput, overrides?: AuditOverrides): Promise<AuditOutcome> {
   const { orgId, appId, scanId, indexId } = input;
   try {
-    return await runAuditCore(input, buildDeps(input));
+    return await runAuditCore(input, buildDeps(input, overrides));
   } catch (error) {
     // Building the real dependencies failed (a bug or a missing setting). The scan must not stay "running": close it, then report.
     console.error(`[audit] scan=${scanId} could not start: ${error instanceof Error ? error.name : "unknown"}`);
@@ -32,22 +39,29 @@ export async function runAudit(input: AuditInput): Promise<AuditOutcome> {
   }
 }
 
-function buildDeps(input: AuditInput): AuditDeps {
+function buildDeps(input: AuditInput, overrides?: AuditOverrides): AuditDeps {
   const { orgId, appId, scanId, indexId } = input;
+  const modelFor = (area: Area): AuditModelKey => overrides?.modelByArea[area] ?? auditModelKeyFor(area);
   const deps: AuditDeps = {
     aiConfigured: isAuditAIConfigured(),
-    modelId: AUDIT_MODEL.id,
+    modelId: AUDIT_MODELS.haiku.id, // only a fallback: modelIdFor below names each agent's model
+    modelIdFor: (area) => AUDIT_MODELS[modelFor(area)].id,
     specialists: SPECIALISTS,
     loadInputs: () => loadAuditInputs({ orgId, appId, indexId }),
     runRules,
     saveFindings: (findings) => saveFindings({ orgId, appId, scanId, findings }),
     updateAgentRun: (agent, patch) => updateAgentRun({ orgId, scanId, agent, patch }),
-    runAgent: (config, inputs, signal, onStepCost) => runSpecialistLive(config, inputs, signal, onStepCost),
+    runAgent: (config, inputs, signal, onStepCost) => runSpecialistLive(config, inputs, signal, onStepCost, {
+        modelKey: modelFor(config.area),
+        scan: { scanId, attempt: 1, isEval: overrides?.telemetry.isEval ?? false, ...(overrides ? { evalRunId: overrides.telemetry.evalRunId } : {}) },
+      }),
     recordUsage: (row) => recordAuditUsage({ orgId, appId, scanId, ...row }),
     recordAudit: (action, metadata) => recordAudit({ orgId, actorId: null, action, metadata: { scan_id: scanId, app_id: appId, ...metadata } }),
     finishScan: (status, error) => finishScan({ orgId, scanId, status, ...(error ? { error } : {}) }),
     // Only when the founder switched live checks on. Off: the scan keeps its default live status, "skipped".
     runLive: async (timeMs) => {
+      // Live checks probe a running website; the eval scores only what the code says.
+      if (overrides?.telemetry.isEval) return;
       const app = await loadLiveApp({ orgId, appId });
       if (!app?.liveChecksEnabled) return;
       if (timeMs <= 0) return setLiveDetails({ orgId, scanId, status: "failed", message: "The audit had no time left for live checks. Run it again.", ms: 0 });

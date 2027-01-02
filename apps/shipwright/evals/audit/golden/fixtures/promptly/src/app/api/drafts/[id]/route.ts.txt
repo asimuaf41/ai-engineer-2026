@@ -1,0 +1,12 @@
+import { adminClient, userClient } from "@/lib/supabase-server";
+
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const supabase = await userClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!auth?.claims.sub) return new Response("sign in first", { status: 401 });
+
+  const { id } = await params;
+  const { data: draft } = await adminClient().from("drafts").select("*").eq("id", id).single();
+  if (!draft) return new Response("not found", { status: 404 });
+  return Response.json(draft);
+}

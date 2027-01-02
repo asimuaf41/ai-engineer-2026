@@ -44,6 +44,11 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm check-types
+
+      # Day 22: the free audit rules on the golden fixtures must not get worse. No database, no AI, no secrets.
+      - name: Audit rules gate
+        run: pnpm --filter shipwright test:rules-gate
+
       - run: pnpm build
 
       - name: Install Chromium

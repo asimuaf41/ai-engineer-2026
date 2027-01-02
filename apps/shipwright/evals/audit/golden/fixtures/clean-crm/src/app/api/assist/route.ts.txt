@@ -1,0 +1,40 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
+import { userClient } from "@/lib/supabase-server";
+
+const anthropic = new Anthropic();
+const limiter = new Ratelimit({ redis: Redis.fromEnv(), limiter: Ratelimit.slidingWindow(20, "1 h") });
+
+export async function POST(req: Request) {
+  const supabase = await userClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
+  if (!userId) return new Response("sign in first", { status: 401 });
+
+  const { success } = await limiter.limit(userId);
+  if (!success) return new Response("too many requests", { status: 429 });
+
+  const { contactId } = (await req.json()) as { contactId: string };
+  // RLS: this only returns the contact if it belongs to the user's workspace.
+  const { data: contact } = await supabase
+    .from("contacts")
+    .select("name, company, last_note")
+    .eq("id", contactId)
+    .single();
+  if (!contact) return new Response("not found", { status: 404 });
+
+  const message = await anthropic.messages.create({
+    model: "claude-haiku-5-5",
+    max_tokens: 400,
+    system: "You write short, friendly follow-up emails for a small agency. Plain text, under 120 words.",
+    messages: [
+      {
+        role: "user",
+        content: `<contact>${JSON.stringify(contact)}</contact>\nWrite the follow-up email.`,
+      },
+    ],
+  });
+  const text = message.content.find((b) => b.type === "text")?.text ?? "";
+  return Response.json({ draft: text });
+}

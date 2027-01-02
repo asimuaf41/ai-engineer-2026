@@ -1,0 +1,34 @@
+"use client";
+
+import { useState } from "react";
+import { browserOpenAI } from "@/lib/openai-browser";
+
+export function Editor() {
+  const [body, setBody] = useState("");
+  const [subject, setSubject] = useState("");
+  const [tip, setTip] = useState("");
+
+  async function onChange(next: string) {
+    setBody(next);
+    const res = await fetch("/api/subject", { method: "POST", body: JSON.stringify({ body: next }) });
+    setSubject((await res.json()).subject);
+  }
+
+  async function toneTip() {
+    const r = await browserOpenAI.chat.completions.create({
+      model: "gpt-5.2-mini",
+      max_completion_tokens: 60,
+      messages: [{ role: "user", content: `One tip to make this email friendlier: ${body}` }],
+    });
+    setTip(r.choices[0]?.message.content ?? "");
+  }
+
+  return (
+    <div>
+      <input value={subject} readOnly aria-label="Subject" />
+      <textarea value={body} onChange={(e) => onChange(e.target.value)} aria-label="Email body" />
+      <button onClick={toneTip}>Make it friendlier</button>
+      <p>{tip}</p>
+    </div>
+  );
+}

@@ -12,6 +12,8 @@ import type { ConnectActions } from "./types";
 
 type Props = {
   slug: string;
+  // The app being set up (step 2 only opens once it exists).
+  appId?: string | undefined;
   step: SupabaseStep;
   canManage: boolean;
   connectHref: string;
@@ -32,7 +34,7 @@ function SkipButton({ href }: { href: string }) {
 }
 
 // The open step.
-export function SupabaseBody({ slug, step, canManage, connectHref, pageHref, skipHref, actions }: Props) {
+export function SupabaseBody({ slug, appId, step, canManage, connectHref, pageHref, skipHref, actions }: Props) {
   switch (step.status) {
     case "coming_soon":
       return (
@@ -88,7 +90,7 @@ export function SupabaseBody({ slug, step, canManage, connectHref, pageHref, ski
       return (
         <>
           <p className="text-muted-foreground">Pick the project your app uses.</p>
-          <ProjectPicker slug={slug} projects={step.projects} canChoose={canManage} action={actions.chooseProject} />
+          <ProjectPicker slug={slug} appId={appId} projects={step.projects} canChoose={canManage} action={actions.chooseProject} />
           {canManage ? null : <AskAdmin />}
           <SkipButton href={skipHref} />
         </>
@@ -122,19 +124,20 @@ export function SupabaseBody({ slug, step, canManage, connectHref, pageHref, ski
 // The one-line version shown when the step is not the open one.
 export function SupabaseSummary({
   slug,
+  appId,
   step,
   canManage,
   skipped,
   connectHref,
   actions,
-}: Pick<Props, "slug" | "step" | "canManage" | "connectHref" | "actions"> & { skipped: boolean }): ReactNode {
+}: Pick<Props, "slug" | "appId" | "step" | "canManage" | "connectHref" | "actions"> & { skipped: boolean }): ReactNode {
   if (step.status === "connected") {
     return (
       <div className="flex flex-col items-start gap-3">
         <p>
           <span className="font-medium text-foreground">{step.project.name}</span> · Region {step.project.region}
         </p>
-        {canManage ? <DisconnectDialog slug={slug} kind="supabase" action={actions.disconnect} /> : null}
+        {canManage ? <DisconnectDialog slug={slug} appId={appId} kind="supabase" action={actions.disconnect} /> : null}
       </div>
     );
   }

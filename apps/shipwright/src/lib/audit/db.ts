@@ -132,6 +132,12 @@ export async function finishScan(input: { orgId: string; scanId: string; status:
   return data;
 }
 
+// The Langfuse trace of one agent's run (server only), so a slow or expensive audit can be opened in one click.
+export async function setAgentTrace(input: { orgId: string; scanId: string; agent: Area; traceId: string }): Promise<void> {
+  const { error } = await server().rpc("set_agent_trace", { p_org_id: input.orgId, p_scan_id: input.scanId, p_agent: input.agent, p_trace_id: input.traceId });
+  if (error) fail("save the trace id", error);
+}
+
 // Updates one agent's row (live status for members, tokens and cost for the server).
 export async function updateAgentRun(input: { orgId: string; scanId: string; agent: Area; patch: AgentRunPatch }): Promise<void> {
   const { patch } = input;

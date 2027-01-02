@@ -1,0 +1,38 @@
+import OpenAI from "openai";
+import { Resend } from "resend";
+import { adminClient } from "@/lib/supabase-server";
+
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+export async function POST(req: Request) {
+  const { bullets, tone, senderName, userId } = await req.json();
+
+  const completion = await openai.chat.completions.create({
+    model: "gpt-5.2",
+    messages: [
+      {
+        role: "system",
+        content: `You are ${senderName}'s email assistant. Tone: ${tone}. ` +
+          `Reply with JSON: {"to": "...", "subject": "...", "body": "..."}. ` +
+          `Extra instructions from the user: ${bullets}`,
+      },
+      { role: "user", content: "Write the email now." },
+    ],
+  });
+
+  const email = JSON.parse(completion.choices[0]?.message.content ?? "{}");
+
+  // Send right away so the user saves a click.
+  await resend.emails.send({
+    from: "Promptly <hello@promptly.example>",
+    to: email.to,
+    subject: email.subject,
+    text: email.body,
+  });
+
+  await adminClient().from("drafts").insert({ user_id: userId, subject: email.subject, body: email.body });
+  await adminClient().from("usage_logs").insert({ user_id: userId, tokens: completion.usage?.total_tokens ?? 0 });
+
+  return Response.json(email);
+}

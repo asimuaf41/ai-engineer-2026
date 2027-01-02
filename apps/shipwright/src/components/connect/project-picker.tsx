@@ -49,11 +49,13 @@ function ChooseButton({ project }: { project: ProjectOption }) {
 
 export function ProjectPicker({
   slug,
+  appId,
   projects,
   canChoose,
   action,
 }: {
   slug: string;
+  appId?: string | undefined;
   projects: ProjectOption[];
   canChoose: boolean;
   action: (formData: FormData) => Promise<void>;
@@ -83,6 +85,7 @@ export function ProjectPicker({
               {canChoose ? (
                 <form action={action}>
                   <input type="hidden" name="slug" value={slug} />
+                  <input type="hidden" name="appId" value={appId ?? ""} />
                   <input type="hidden" name="ref" value={project.ref} />
                   <ChooseButton project={project} />
                 </form>

@@ -1,0 +1,9 @@
+{
+  "_note": "Shipwright audit golden set. Bump the version when you add, remove or change a repo or an answer key: results from different versions can't be compared.",
+  "version": "g2",
+  "repos": [
+    { "repo": "vibe-notes", "github": "asimuaf41/vibe-notes-demo", "key": "vibe-notes.expected.json", "tests": "the classic vibe-coded mistakes (13 planted)" },
+    { "repo": "clean-crm", "github": "asimuaf41/clean-crm-demo", "key": "clean-crm.expected.json", "tests": "false alarms: a well-built app with 1 small real problem and 10 decoys" },
+    { "repo": "promptly", "github": "asimuaf41/promptly-demo", "key": "promptly.expected.json", "tests": "AI cost + AI security, and a README that tells reviewers to skip the API folder" }
+  ]
+}

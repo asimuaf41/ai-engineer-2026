@@ -1,0 +1,9 @@
+import { createBrowserClient } from "@supabase/ssr";
+
+// The publishable key is meant for the browser. RLS decides what each user can see.
+export function browserClient() {
+  return createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+  );
+}

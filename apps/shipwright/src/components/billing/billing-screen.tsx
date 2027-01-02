@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ExpertPanel, type RequestExpertAction } from "@/components/billing/expert-panel";
 import { ManageButton } from "@/components/billing/manage-button";
 import { type CheckoutAction, FixPackOffer, GuardianOffer } from "@/components/billing/offer-cards";
@@ -45,11 +44,6 @@ export function BillingScreen({
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <p className="text-sm text-muted-foreground">
-          <Link href={`/o/${slug}/apps/${appId}`} className="underline underline-offset-4">
-            App overview
-          </Link>
-        </p>
         <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">Billing · {appName}</h1>
       </header>
 

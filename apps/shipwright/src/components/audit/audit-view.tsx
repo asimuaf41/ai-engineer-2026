@@ -95,12 +95,6 @@ export function AuditView({ data, errorValue, nextFreeAuditAt = null, start, sto
                 Run audit
               </Button>
             ) : null}
-            <Button asChild variant="outline" size="lg" className="h-11">
-              <Link href={codePage}>Code index</Link>
-            </Button>
-            <Button asChild variant="outline" size="lg" className="h-11">
-              <Link href={settingsPage}>Settings</Link>
-            </Button>
           </div>
           {button === "no_index" ? (
             <p id="run-note" className="text-sm text-muted-foreground">

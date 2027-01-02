@@ -15,6 +15,7 @@ You bring the knowledge (what is dangerous, what "done" means). The AI brings th
 2b. STEP TABLE multi-step job? fill the STEPS table; never leave "if it runs twice" empty   ← new
 2c. STATE TABLE a screen? add "5 SECONDS:", a wireframe (max 12 lines) and the STATES table   ← new
 2d. EVENT TABLE  receives events? fill the EVENTS table, add "anything else", ask "what undoes this?"   ← new
+2e. SCOREBOARD   changes AI behaviour? fill the SCOREBOARD; keep a "must not get worse" row and a cost row   ← new
 3. CHECK      the 5 checks below
 4. PRE-MORTEM /premortem → add the 2–3 best new RULES or PROOF lines   ← new
 5. RUN        paste into a NEW Claude Code session
@@ -141,6 +142,43 @@ Each bug with the line that stops it:
                                   → RULE: anything else: answer 200, change nothing. A bad signature still gets 400.
 ```
 
+### Step 2e: the scoreboard
+
+> TODO: this example is drafted by hand; the course's Day 22 Part P is not in this repo. Compare it before relying on it.
+
+For a task that changes AI behaviour (system prompt, model, effort, tools, retrieval), the draft must hold a SCOREBOARD.
+Model output can look better on the one case you tried and be worse overall. The table says, before any change,
+what "better" means and when to stop. If a target is missing, ask; never invent one.
+
+Example: move the audit agents from Haiku to Sonnet.
+"Today" is the run of 2026-12-12 (`evals/results/audit-2026-12-12-ai-7.1.4.json`). The only agreed target is the PRD's
+"false positives under 10%"; the others are example values, so decide your own before you use them.
+
+```
+| number               | how we measure it                  | target            | stop if                 |
+|----------------------|------------------------------------|-------------------|-------------------------|
+| agent recall (4/6)   | pnpm eval:scan, "agent-detected"  | at least 5/6      | still 4/6 or lower      |
+| precision (18/19)    | pnpm eval:scan, "precision"       | 90% or more       | under 90%               |
+| decoys flagged (0)   | pnpm eval:scan, "must-not-flag"   | 0                 | 1 or more               |
+| cost per scan $0.0075| pnpm eval:scan, "total cost"      | under $0.05       | over $0.05              |
+```
+
+`pnpm eval:scan` here means `pnpm --filter shipwright eval:scan -- --app <appId>`, run after a new scan.
+
+Why each row is there:
+
+```
+1. agent recall   the reason for the change. Agent findings only: the rule checks don't use the model, so
+                  total recall would hide a change behind 9 results that cannot move.
+2. precision      must not get worse. A model that reports more finds more AND raises more false alarms.
+3. decoys         must not get worse. Two correct files a careless reviewer flags; one hit is a founder
+                  being told that good code is broken.
+4. cost           a better model costs more per token. Without a limit, "better" always means "bigger".
+```
+
+One run is noisy: run the scan 3 times before and after, and compare the worst run with "stop if".
+If no row can see the thing you want to improve, fix the eval first.
+
 ### The 6 note questions
 
 Answer each in a few words. Bad English is fine.
@@ -185,7 +223,13 @@ My rough notes:
    Always add a row "anything else" (answer 200, change nothing).
    Ask "what undoes this?" (refund, cancel, delete) for every event that grants or creates something.
    If a "twice" or "late / early" cell would be empty, ASK me instead of guessing (it counts in the 5 questions).
-9. After the prompt, tell me the 3 weakest points of the prompt.
+9. If the task CHANGES AI BEHAVIOUR (system prompt, model, effort, tools, retrieval), the draft MUST include
+   a SCOREBOARD: | number | how we measure it | target | stop if |.
+   Always include at least one "must not get worse" row (precision, decoys) and one cost row.
+   If a target is missing, ASK me instead of inventing one (it counts in the 5 questions).
+   "How we measure it" names the eval command (audit agents: pnpm eval:audit, course Day 22).
+   If no eval measures a number, say so in the row and add the missing eval or key entry to the prompt.
+10. After the prompt, tell me the 3 weakest points of the prompt.
 ```
 
 ### The 5 checks (before you press Enter)

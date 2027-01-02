@@ -70,7 +70,7 @@ against their own code. A false alarm costs trust in every other finding; a miss
 
 ### Audit eval (Part I)
 
-Run `pnpm --filter shipwright eval:audit -- --app <Vibe Notes appId>` on the latest finished scan and save the result as
+Run `pnpm --filter shipwright eval:scan -- --app <Vibe Notes appId>` on the latest finished scan and save the result as
 `evals/results/audit-baseline.json`.
 
 | measure | result |

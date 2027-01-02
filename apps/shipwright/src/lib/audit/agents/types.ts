@@ -66,6 +66,8 @@ export type AuditProviderOptions = ReturnType<typeof auditProviderOptionsFor>;
 export type RunOptions = {
   model: LanguageModel;
   modelId: string;
+  // Only the eval sets this (our own golden repos): it lets the trace keep the prompt and the answer. Default: nothing is recorded.
+  isEval?: boolean | undefined;
   providerOptions: AuditProviderOptions;
   costOf: (usage: UsageLike) => number;
   deps: AgentDeps;

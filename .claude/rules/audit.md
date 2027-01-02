@@ -52,7 +52,7 @@ Proof for an audit change = **unit tests + db tests + the audit eval does not ge
 
 - `pnpm --filter shipwright test:unit`
 - `pnpm db:reset` and `pnpm db:test` (paste the summary)
-- `pnpm --filter shipwright eval:audit -- --app <Vibe Notes appId>`: recall, precision and false alarms must not get worse against the baseline
+- `pnpm --filter shipwright eval:scan -- --app <Vibe Notes appId>`: recall, precision and false alarms must not get worse against the baseline
   (`evals/results/audit-baseline*.json`).
 - A prompt change bumps its version in the prompt file.
 

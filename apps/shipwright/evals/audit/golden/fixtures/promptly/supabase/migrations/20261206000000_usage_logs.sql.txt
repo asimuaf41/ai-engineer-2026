@@ -1,0 +1,6 @@
+create table public.usage_logs (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  tokens     int not null default 0,
+  created_at timestamptz not null default now()
+);

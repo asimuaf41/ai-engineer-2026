@@ -12,15 +12,17 @@ export type ConnectHrefs = {
   skip: string;
 };
 
-// `slug` is encoded, so a odd value (like "a/b?x") can never change the path or add a query.
-export function connectHrefs(slug: string): ConnectHrefs {
+// `slug` and `appId` are encoded, so a odd value (like "a/b?x") can never change the path or add a query.
+// Without an appId the page adds a new app; with one, it sets up that app.
+export function connectHrefs(slug: string, appId?: string): ConnectHrefs {
   const encoded = encodeURIComponent(slug);
-  const page = `/o/${encoded}/connect`;
+  const app = appId ? encodeURIComponent(appId) : null;
+  const page = app ? `/o/${encoded}/connect?app=${app}` : `/o/${encoded}/connect`;
   return {
     page,
-    githubConnect: `/api/github/install?org=${encoded}`,
-    supabaseConnect: `/api/supabase/connect?org=${encoded}`,
-    skip: `${page}?step=ready`,
+    githubConnect: `/api/github/install?org=${encoded}${app ? `&app=${app}` : ""}`,
+    supabaseConnect: `/api/supabase/connect?org=${encoded}${app ? `&app=${app}` : ""}`,
+    skip: `${page}${app ? "&" : "?"}step=ready`,
   };
 }
 

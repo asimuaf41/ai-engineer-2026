@@ -51,7 +51,14 @@ $ARGUMENTS
    Always add a row "anything else" (answer 200, change nothing).
    Ask "what undoes this?" (refund, cancel, delete) for every event that grants or creates something.
    If a "twice" or "late / early" cell would be empty, ASK me instead of guessing (it counts in the 5 questions).
-9. After the prompt, tell me the 3 weakest points of the prompt.
+9. If the task CHANGES AI BEHAVIOUR (system prompt, model, effort, tools, retrieval), the draft MUST include
+   a SCOREBOARD: | number | how we measure it | target | stop if |.
+   Always include at least one "must not get worse" row (precision, decoys) and one cost row.
+   If a target is missing, ASK me instead of inventing one (it counts in the 5 questions).
+   "How we measure it" names the eval command. For the audit agents (course Day 22):
+   pnpm --filter shipwright eval:scan -- --app <appId>. It scores a finished scan, so run a new scan after the change.
+   If no eval measures a number, say so in the row and add the missing eval or key entry to the prompt.
+10. After the prompt, tell me the 3 weakest points of the prompt.
 
 If the notes are empty, ask for them and stop. A good set of notes answers:
 WANT, WHERE, DANGER, NUMBERS, FAIL, TEST.

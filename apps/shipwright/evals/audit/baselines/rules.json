@@ -1,0 +1,23 @@
+{
+  "version": "g2",
+  "perRepo": {
+    "vibe-notes": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 1,
+      "decoys": 0
+    },
+    "clean-crm": {
+      "tp": 1,
+      "fp": 1,
+      "fn": 0,
+      "decoys": 1
+    },
+    "promptly": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 1,
+      "decoys": 0
+    }
+  }
+}

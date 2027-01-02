@@ -1,6 +1,4 @@
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
-import { Button } from "@repo/ui/components/button";
-import Link from "next/link";
 import { IndexButton } from "@/components/connect/index-button";
 import { formatCost, formatUtc, shortSha, type CodeIndexData } from "@/lib/code-index/view-data";
 import { RelativeTime } from "./relative-time";
@@ -37,14 +35,6 @@ export function CodeHeader({ data, reindex }: { data: CodeIndexData; reindex: Re
         ) : null}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        {ready ? (
-          <Button asChild variant="outline" size="lg" className="h-11">
-            <Link href={`/o/${data.slug}/apps/${data.appId}/audit`}>View audit</Link>
-          </Button>
-        ) : null}
-        <Button asChild variant="outline" size="lg" className="h-11">
-          <Link href={`/o/${data.slug}/apps/${data.appId}/settings`}>Settings</Link>
-        </Button>
         {canManage && ready && !running ? (
           <form action={reindex}>
             <IndexButton label="Re-index" variant="outline" />

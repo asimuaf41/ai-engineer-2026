@@ -80,3 +80,11 @@ export const allowPrRefresh = (orgId: string, fixId: string): Promise<WindowResu
 // The report API (/api/v1/apps/:appId/report): 60 a minute per person. Web and phone share the same allowance.
 export const REPORTS_PER_MINUTE = 60;
 export const allowReport = (userId: string): Promise<WindowResult> => allow(`rl:report:${userId}`, REPORTS_PER_MINUTE);
+
+// Team invites send email to any address an admin types, so a workspace gets a ceiling.
+export const INVITES_PER_HOUR = 20;
+// Counted per person too: anyone can make more workspaces.
+export async function allowInvite(orgId: string, userId: string): Promise<WindowResult> {
+  const mine = await allow(`rl:invite:user:${userId}`, INVITES_PER_HOUR, 60 * 60);
+  return mine.ok ? allow(`rl:invite:org:${orgId}`, INVITES_PER_HOUR, 60 * 60) : mine;
+}

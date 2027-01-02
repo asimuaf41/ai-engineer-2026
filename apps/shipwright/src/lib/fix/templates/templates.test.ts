@@ -12,7 +12,7 @@ import { nextMigrationPath } from "../migration-name.ts";
 import { TEMPLATES, templateSlug } from "./index.ts";
 
 const read = (url: URL) => readFileSync(url, "utf8");
-const INIT = read(new URL("../../audit/rules/__fixtures__/vibe-notes/supabase/migrations/20261101000000_init.sql.txt", import.meta.url));
+const INIT = read(new URL("../../../../evals/audit/golden/fixtures/vibe-notes/supabase/migrations/20261101000000_init.sql.txt", import.meta.url));
 const golden = (name: string) => read(new URL(`./__golden__/${name}`, import.meta.url));
 const NEW_PATH = nextMigrationPath(["supabase/migrations/20261101000000_init.sql"], new Date("2026-12-06T10:00:00Z"), "x");
 

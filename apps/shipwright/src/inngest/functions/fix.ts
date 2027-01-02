@@ -7,6 +7,7 @@
 // that waits for ever (onFailure here, and the sweeper). Logs: ids, step names and a GitHub status number. Never a token or code.
 import { NonRetriableError, RetryAfterError } from "inngest";
 import { addRunSteps, readFixStepAttempt, setRunStep } from "@/lib/runs/db";
+import { flushTraces } from "@/lib/observability/flush";
 import { checkFixFresh, openFixPr, openFixPrForWorkflow } from "@/lib/fix/github/open-pr";
 import { classifyPrFailure } from "@/lib/fix/github/classify";
 import { failFix, readFixStatus } from "@/lib/fix/db";
@@ -93,6 +94,8 @@ export const makeFixWorkflow = inngest.createFunction(
         stopIfBillingBlock(error); // a plan or limit refusal: retrying can't change it
         if (current) await deps.setStep(current, "retrying", "Trying again");
         throw error;
+      } finally {
+        await flushTraces(); // this step does not use tracked()
       }
     });
   },

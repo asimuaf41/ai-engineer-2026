@@ -4,7 +4,6 @@ import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { CircleCheckIcon, CircleDashedIcon, DatabaseIcon } from "lucide-react";
-import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import { SECRET_KEY_MESSAGE, checkKeyInput } from "@/lib/live/key-input";
 import { DATABASE_LABEL, type LiveSettingsData, type SaveAction, type SaveResult, type VerifyAction } from "@/lib/live/settings-view";
@@ -59,23 +58,12 @@ export function LiveChecksCard({ data, save, verify, initialErrors }: { data: Li
   }
 
   const verified = data.verifiedAt !== null;
-  const base = `/o/${data.slug}/apps/${data.appId}`;
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-2">
-          <p className="text-sm text-muted-foreground">Settings</p>
-          <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">{data.repoFullName}</h1>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <Button asChild variant="outline" size="lg" className="h-11">
-            <Link href={`${base}/audit`}>Audit</Link>
-          </Button>
-          <Button asChild variant="outline" size="lg" className="h-11">
-            <Link href={`${base}/code`}>Code index</Link>
-          </Button>
-        </div>
+      <header className="flex min-w-0 flex-col gap-2">
+        <p className="text-sm text-muted-foreground">Settings</p>
+        <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">{data.repoFullName}</h1>
       </header>
 
       <section aria-labelledby="live-title" className="flex flex-col gap-5 rounded-2xl border bg-card p-4 sm:p-6">

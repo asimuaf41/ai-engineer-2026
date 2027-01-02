@@ -16,15 +16,8 @@ import { useRouter } from "next/navigation";
 import { Suspense, use, useEffect, useState, useSyncExternalStore } from "react";
 import type { CommandIssue } from "@/lib/dashboard/data";
 import { issuesUrl } from "@/lib/dashboard/search-params";
+import { matchWords } from "@/lib/match-words";
 import { DASHBOARD_NAV } from "./nav";
-
-// cmdk's default fuzzy match is very loose: typing "stripe" also finds titles that merely contain
-// s-t-r-i-p-e in order. Here every typed word must appear in the item's value or keywords.
-function matchWords(value: string, search: string, keywords?: string[]): number {
-  const haystack = `${value} ${keywords?.join(" ") ?? ""}`.toLowerCase();
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  return words.every((word) => haystack.includes(word)) ? 1 : 0;
-}
 
 // Full class names written out so Tailwind can see them.
 const DOT: Record<CommandIssue["severity"], string> = {

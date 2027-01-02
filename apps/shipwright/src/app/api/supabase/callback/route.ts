@@ -22,8 +22,11 @@ const Query = z.object({
   state: z.string().min(20).max(100),
 });
 
-function back(code: ConnectErrorCode, slug: string | undefined): never {
-  redirect(slug ? `/o/${slug}/connect?error=${code}` : `/onboarding?error=${code}`);
+// The app the person was setting up, from the signed state (checked again: only an id may go into the address).
+const appQuery = (app: string | undefined): string => (z.guid().safeParse(app).success ? `app=${app}&` : "");
+
+function back(code: ConnectErrorCode, slug: string | undefined, app?: string): never {
+  redirect(slug ? `/o/${slug}/connect?${appQuery(app)}error=${code}` : `/onboarding?error=${code}`);
 }
 
 export async function GET(request: NextRequest) {
@@ -34,14 +37,15 @@ export async function GET(request: NextRequest) {
   if (!state.ok) back("supabase_state", state.slug);
   const slug = state.extra.slug;
   const verifier = state.extra.verifier;
-  if (!slug || !isValidVerifier(verifier)) back("supabase_state", slug);
+  const app = state.extra.app;
+  if (!slug || !isValidVerifier(verifier)) back("supabase_state", slug, app);
 
   const parsed = Query.safeParse(raw);
-  if (!parsed.success) back("supabase_failed", slug);
+  if (!parsed.success) back("supabase_failed", slug, app);
   const { code, error } = parsed.data;
 
   // The person pressed "Deny" (or something went wrong on Supabase's side). We never show Supabase's own words.
-  if (error || !code) back(error === "access_denied" || (!error && !code) ? "access_denied" : "supabase_failed", slug);
+  if (error || !code) back(error === "access_denied" || (!error && !code) ? "access_denied" : "supabase_failed", slug, app);
 
   // 2. Swap the code (with the PKCE verifier) for tokens, and find which Supabase organization they can see.
   let tokens: TokenSet;
@@ -56,11 +60,11 @@ export async function GET(request: NextRequest) {
     const thrown = failure instanceof Error ? ` error_name=${failure.name} error_message=${JSON.stringify(failure.message.slice(0, 80))}` : "";
     console.warn(`[supabase] callback failed: status=${status ?? "unknown"}${thrown}`);
     const limited = (failure instanceof SupabaseOAuthError && failure.kind === "rate_limited") || (failure instanceof MgmtApiError && failure.status === 429);
-    back(limited ? "rate_limited" : "supabase_failed", slug);
+    back(limited ? "rate_limited" : "supabase_failed", slug, app);
   }
 
   const first = organizations[0];
-  if (!first) back("supabase_no_org", slug);
+  if (!first) back("supabase_no_org", slug, app);
   // TODO: if the person can see several Supabase organizations, we use the first one. Letting them choose is a later improvement.
   const organizationSlug = first.slug;
 
@@ -77,5 +81,5 @@ export async function GET(request: NextRequest) {
   });
   await recordAudit({ orgId: org.id, actorId: userId, action: "connection.supabase.created", metadata: { connection_id: connectionId, supabase_org: organizationSlug } });
 
-  redirect(`/o/${slug}/connect?step=project`);
+  redirect(`/o/${slug}/connect?${appQuery(app)}step=project`);
 }

@@ -1,0 +1,28 @@
+"use server";
+
+import { createClient } from "@supabase/supabase-js";
+
+const SITE_URL = "https://vibe-notes.example.com";
+
+// Create an account. The link in the email always goes back to our own callback page.
+export async function signUp(formData: FormData) {
+  const email = String(formData.get("email") ?? "");
+  const password = String(formData.get("password") ?? "");
+
+  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!);
+  const { error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: `${SITE_URL}/auth/callback` },
+  });
+  return { ok: !error };
+}
+
+export async function signIn(formData: FormData) {
+  const email = String(formData.get("email") ?? "");
+  const password = String(formData.get("password") ?? "");
+
+  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!);
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  return { ok: !error };
+}

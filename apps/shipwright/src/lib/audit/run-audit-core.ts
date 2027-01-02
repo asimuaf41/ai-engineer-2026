@@ -21,6 +21,8 @@ export type AuditInput = { orgId: string; appId: string; scanId: string; indexId
 export type AuditDeps = {
   aiConfigured: boolean;
   modelId: string;
+  // Only when the agents don't all run on the same model (the eval): what agent_runs records for one of them.
+  modelIdFor?: (area: Area) => string;
   specialists: Record<Area, SpecialistConfig>;
   loadInputs(): Promise<AuditInputs>;
   runRules(inputs: AuditInputs): Finding[];
@@ -138,7 +140,7 @@ export async function runAuditCore(input: AuditInput, deps: AuditDeps, options: 
       let result: AgentResult | null = null;
       let failure: string | null = null;
       try {
-        await deps.updateAgentRun(area, { status: "running", startedAt: new Date(deps.now()), model: deps.modelId, promptVersion: config.prompt.version });
+        await deps.updateAgentRun(area, { status: "running", startedAt: new Date(deps.now()), model: deps.modelIdFor?.(area) ?? deps.modelId, promptVersion: config.prompt.version });
         result = await deps.runAgent(config, specialistInputs, controller.signal, onStepCost);
       } catch (error) {
         // One agent breaking (a bug, the database) must not stop the others.

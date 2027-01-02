@@ -69,7 +69,7 @@ function show(result: Shown): void {
 }
 
 async function offline(ruleId: string, symbol: string | undefined): Promise<void> {
-  const init = readFileSync(new URL("../src/lib/audit/rules/__fixtures__/vibe-notes/supabase/migrations/20261101000000_init.sql.txt", import.meta.url), "utf8");
+  const init = readFileSync(new URL("../evals/audit/golden/fixtures/vibe-notes/supabase/migrations/20261101000000_init.sql.txt", import.meta.url), "utf8");
   const inputs = migrations({ "20261101000000_init.sql": init });
   const found = runRules(inputs).find((finding) => finding.rule_id === ruleId && (symbol === undefined || finding.symbol === symbol));
   if (!found) fail(`The rules found no ${ruleId}${symbol ? ` on "${symbol}"` : ""} in the Vibe Notes demo repo.`);

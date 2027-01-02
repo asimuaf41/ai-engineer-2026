@@ -99,7 +99,14 @@ export function RepoPicker({
         <ul aria-label="Repositories" tabIndex={canChoose ? undefined : 0} className="flex max-h-80 flex-col gap-2 overflow-y-auto pr-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           {shown.map((repo) => (
             <li key={repo.fullName}>
-              {canChoose ? (
+              {repo.added ? (
+                <div className={cn(ROW, "text-muted-foreground")}>
+                  <RepoDetails repo={repo} />
+                  <Badge variant="outline" className="shrink-0">
+                    Already added
+                  </Badge>
+                </div>
+              ) : canChoose ? (
                 <form action={action}>
                   <input type="hidden" name="slug" value={slug} />
                   <input type="hidden" name="fullName" value={repo.fullName} />

@@ -6,7 +6,7 @@ import { migrations } from "../audit/rules/test-inputs.ts";
 import { buildFix } from "./build-fix.ts";
 import { TEMPLATE_GAVE_UP } from "./plan.ts";
 
-const INIT = readFileSync(new URL("../audit/rules/__fixtures__/vibe-notes/supabase/migrations/20261101000000_init.sql.txt", import.meta.url), "utf8");
+const INIT = readFileSync(new URL("../../../evals/audit/golden/fixtures/vibe-notes/supabase/migrations/20261101000000_init.sql.txt", import.meta.url), "utf8");
 const inputs = migrations({ "20261101000000_init.sql": INIT });
 const SHA = "a".repeat(40);
 const profiles = runRules(inputs).find((finding) => finding.rule_id === "rls.disabled" && finding.symbol === "profiles");

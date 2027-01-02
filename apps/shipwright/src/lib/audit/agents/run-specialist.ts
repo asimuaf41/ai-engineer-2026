@@ -5,6 +5,7 @@
 // keeps the findings so far. It only FAILS when the check could not be done: an API error, a timeout with nothing found, or a refusal
 // (a refusal is never read as "no issues").
 import { APICallError, LoadAPIKeyError, RetryError, generateText, hasToolCall, isStepCount, type LanguageModelUsage } from "ai";
+import { aiTelemetry } from "../../observability/telemetry.ts";
 import { baseInstructions } from "../prompts/base.ts";
 import { buildFirstMessage } from "./first-message.ts";
 import { makeAuditTools } from "./tools.ts";
@@ -71,6 +72,7 @@ export async function runSpecialist(config: SpecialistConfig, inputs: Specialist
   try {
     await generateText({
       model: options.model,
+      telemetry: aiTelemetry({ functionId: `audit.${area}`, kind: "audit", isEval: options.isEval ?? false }),
       // Stable text only (no dates, no ids): the same bytes on every audit, so prompt caching works.
       instructions: `${baseInstructions(limits.stepLimit)}\n\n${config.prompt.text}`,
       messages: [{ role: "user", content: buildFirstMessage(inputs.files, inputs.ruleFindings) }],

@@ -1,9 +1,9 @@
 // Audit eval: compares the findings of ONE scan with the answer key (evals/audit/vibe-notes.expected.json) and prints recall,
 // precision, false alarms and cost.
 //
-//   pnpm --filter shipwright eval:audit -- --app <appId>                 (the app's newest finished scan)
-//   pnpm --filter shipwright eval:audit -- --app <appId> --scan <scanId>
-//   pnpm --filter shipwright eval:audit -- --app <appId> --key evals/audit/other.expected.json
+//   pnpm --filter shipwright eval:scan -- --app <appId>                 (the app's newest finished scan)
+//   pnpm --filter shipwright eval:scan -- --app <appId> --scan <scanId>
+//   pnpm --filter shipwright eval:scan -- --app <appId> --key evals/audit/other.expected.json
 //
 // A local dev script. It uses the ADMIN client (it reads any workspace's scan and the server-only agent cost columns), so it refuses to run
 // in production. It only READS the database and calls no AI model, so running it costs nothing. "The findings of the scan" are the
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
   const args = process.argv.slice(2).filter((arg) => arg !== "--");
   const { values } = parseArgs({ args, options: { app: { type: "string" }, scan: { type: "string" }, key: { type: "string", default: DEFAULT_KEY } } });
   const appId = values.app;
-  if (!appId) fail("Missing --app <appId>. Example: pnpm --filter shipwright eval:audit -- --app 00000000-0000-0000-0000-000000000000");
+  if (!appId) fail("Missing --app <appId>. Example: pnpm --filter shipwright eval:scan -- --app 00000000-0000-0000-0000-000000000000");
 
   let key: ReturnType<typeof parseAnswerKey>;
   try {

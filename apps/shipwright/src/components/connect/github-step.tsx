@@ -106,7 +106,7 @@ export function GitHubBody({ slug, step, canManage, connectHref, pageHref, actio
     case "pick_repo":
       return (
         <>
-          <p className="text-muted-foreground">Pick the repository to check first. You can change it later.</p>
+          <p className="text-muted-foreground">Pick the repository for this app. Each repository can be added once.</p>
           <RepoPicker slug={slug} repos={step.repos} canChoose={canManage} action={actions.chooseRepo} />
           {canManage ? (
             <a
@@ -148,7 +148,7 @@ export function GitHubSummary({ slug, step, canManage, actions }: Pick<Props, "s
       <p>
         <span className="font-medium text-foreground">{step.repo.fullName}</span> · Branch {step.repo.defaultBranch}
       </p>
-      {canManage ? <DisconnectDialog slug={slug} kind="github" action={actions.disconnect} /> : null}
+      {canManage ? <DisconnectDialog slug={slug} appId={step.repo.appId} appCount={step.appCount} kind="github" action={actions.disconnect} /> : null}
     </div>
   );
 }

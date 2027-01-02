@@ -6,6 +6,8 @@
 //   gave_up  the model said it can't do this safely
 //   failed   our checks refused all 3 proposals, or the run could not finish (limit, time, API error, refusal)
 import { APICallError, LoadAPIKeyError, RetryError, generateText, isStepCount, type LanguageModel, type LanguageModelUsage, type generateText as GenerateText } from "ai";
+import { withTraceName } from "../../observability/flush.ts";
+import { aiTelemetry } from "../../observability/telemetry.ts";
 import { sumUsage } from "../../audit/agents/run-specialist.ts";
 import { FIX_PROMPT, buildFirstFixMessage, type FixAgentFinding } from "./prompt.ts";
 import { MAX_PROPOSALS, makeFixTools, type AcceptedFix, type FixRepo } from "./tools.ts";
@@ -50,25 +52,28 @@ export async function runFixAgent(finding: FixAgentFinding, options: FixAgentOpt
   const seen: { usage: LanguageModelUsage; finishReason: string }[] = [];
   let failure: unknown = null;
   try {
-    await generateText({
-      model: options.model,
-      instructions: FIX_PROMPT.text, // stable bytes, so prompt caching works
-      messages: [{ role: "user", content: buildFirstFixMessage(finding, migrationPaths) }],
-      tools, // no toolChoice: the model decides
-      stopWhen: [
-        () => state.finished || state.gaveUp !== null,
-        () => state.proposals >= MAX_PROPOSALS && !state.accepted,
-        isStepCount(limits.stepLimit),
-        ({ steps }) => dollarsOf(steps.map((step) => step.usage), options.costOf) >= limits.maxCostUsd,
-      ],
-      timeout: { totalMs: limits.timeoutMs, stepMs: STEP_TIMEOUT_MS },
-      abortSignal: options.abortSignal,
-      providerOptions: options.providerOptions,
-      maxOutputTokens: MAX_OUTPUT_TOKENS,
-      onStepEnd: (step) => {
-        seen.push({ usage: step.usage, finishReason: step.finishReason });
-      },
-    });
+    await withTraceName("fix.agent", () =>
+      generateText({
+        model: options.model,
+        telemetry: aiTelemetry({ functionId: "fix.agent", kind: "fix" }),
+        instructions: FIX_PROMPT.text, // stable bytes, so prompt caching works
+        messages: [{ role: "user", content: buildFirstFixMessage(finding, migrationPaths) }],
+        tools, // no toolChoice: the model decides
+        stopWhen: [
+          () => state.finished || state.gaveUp !== null,
+          () => state.proposals >= MAX_PROPOSALS && !state.accepted,
+          isStepCount(limits.stepLimit),
+          ({ steps }) => dollarsOf(steps.map((step) => step.usage), options.costOf) >= limits.maxCostUsd,
+        ],
+        timeout: { totalMs: limits.timeoutMs, stepMs: STEP_TIMEOUT_MS },
+        abortSignal: options.abortSignal,
+        providerOptions: options.providerOptions,
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
+        onStepEnd: (step) => {
+          seen.push({ usage: step.usage, finishReason: step.finishReason });
+        },
+      }),
+    );
   } catch (error) {
     // Every error becomes a result below, so what the run already cost is never lost. A bug in our code is logged as one.
     if (!isApiError(error) && !isTimeoutOrAbort(error)) console.warn(`[fix-agent] unexpected error: ${error instanceof Error ? error.name : "unknown"}`);

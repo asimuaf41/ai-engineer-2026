@@ -8,9 +8,10 @@
 //   * Errors carry a name and a database code only, never code from the customer's repo.
 import "server-only";
 import { isAuditAIConfigured } from "@/env";
-import { AUDIT_MODEL } from "@/lib/ai/models";
+import { AUDIT_MODELS, auditModelKeyFor } from "@/lib/ai/models";
 import { recordAudit } from "@/lib/audit";
 import { runSpecialistLive } from "@/lib/audit/agents/live";
+import { agentStepId } from "@/lib/audit/audit-steps";
 import { SPECIALISTS } from "@/lib/audit/agents/specialists";
 import type { SpecialistInputs } from "@/lib/audit/agents/types";
 import type { Area } from "@/lib/audit/catalog";
@@ -21,7 +22,7 @@ import { within } from "@/lib/audit/run-audit-core";
 import { runRules } from "@/lib/audit/rules";
 import { AREA_LABEL } from "@/lib/audit/view-model";
 import { proveFindings } from "@/lib/live/prove";
-import { addAgentCost, agentRunStatuses, readScan, recordAgentAttempt, scanCost } from "@/lib/runs/db";
+import { addAgentCost, agentRunStatuses, readScan, readStepAttempt, recordAgentAttempt, scanCost } from "@/lib/runs/db";
 
 export type StepScope = { orgId: string; appId: string; scanId: string; indexId: string };
 
@@ -68,7 +69,7 @@ export async function runOneAgentStep(scope: StepScope, area: Area): Promise<Age
   const { inputs, ruleFindings } = await loadAndRunRules(scope);
   const specialistInputs: SpecialistInputs = { orgId, appId, indexId, files: inputs.files, chunksByPath: inputs.chunksByPath, ruleFindings };
 
-  await updateAgentRun({ orgId, scanId, agent: area, patch: { status: "running", startedAt: new Date(), model: AUDIT_MODEL.id, promptVersion: config.prompt.version } });
+  await updateAgentRun({ orgId, scanId, agent: area, patch: { status: "running", startedAt: new Date(), model: AUDIT_MODELS[auditModelKeyFor(area)].id, promptVersion: config.prompt.version } });
 
   // The whole audit shares ONE budget, counted live: each model step's cost is written to the database as it ends and the answer is the
   // total of ALL five reviews. This agent stops itself when that total passes the budget. A crash loses nothing already written.
@@ -82,7 +83,9 @@ export async function runOneAgentStep(scope: StepScope, area: Area): Promise<Age
   });
   let result;
   try {
-    result = await runSpecialistLive(config, specialistInputs, controller.signal, guard.onStepCost);
+    // Only a label on the trace: a failure to read it must not stop the agent.
+    const attempt = await readStepAttempt({ orgId, scanId, step: agentStepId(area) }).catch(() => 1);
+    result = await runSpecialistLive(config, specialistInputs, controller.signal, guard.onStepCost, { scan: { scanId, attempt, isEval: false } });
   } finally {
     clearTimeout(timer);
     await guard.flush();

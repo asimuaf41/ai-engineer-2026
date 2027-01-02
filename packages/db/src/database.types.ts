@@ -9,14 +9,14 @@ export type Database = {
           Tables: {
             "agent_runs": {
                   Row: {
-                    "agent": string,"attempts": number,"cached_tokens": number,"cost_usd": number,"created_at": string,"dropped_count": number,"error": string | null,"findings_count": number,"finished_at": string | null,"id": string,"input_tokens": number,"model": string | null,"org_id": string,"output_tokens": number,"prompt_version": string | null,"scan_id": string,"started_at": string | null,"status": string,"steps": number
+                    "agent": string,"attempts": number,"cached_tokens": number,"cost_usd": number,"created_at": string,"dropped_count": number,"error": string | null,"findings_count": number,"finished_at": string | null,"id": string,"input_tokens": number,"model": string | null,"org_id": string,"output_tokens": number,"prompt_version": string | null,"scan_id": string,"started_at": string | null,"status": string,"steps": number,"trace_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent": string,"attempts"?: number,"cached_tokens"?: number,"cost_usd"?: number,"created_at"?: string,"dropped_count"?: number,"error"?: string | null,"findings_count"?: number,"finished_at"?: string | null,"id"?: string,"input_tokens"?: number,"model"?: string | null,"org_id": string,"output_tokens"?: number,"prompt_version"?: string | null,"scan_id": string,"started_at"?: string | null,"status"?: string,"steps"?: number
+                    "agent": string,"attempts"?: number,"cached_tokens"?: number,"cost_usd"?: number,"created_at"?: string,"dropped_count"?: number,"error"?: string | null,"findings_count"?: number,"finished_at"?: string | null,"id"?: string,"input_tokens"?: number,"model"?: string | null,"org_id": string,"output_tokens"?: number,"prompt_version"?: string | null,"scan_id": string,"started_at"?: string | null,"status"?: string,"steps"?: number,"trace_id"?: string | null
                   }
                   Update: {
-                    "agent"?: string,"attempts"?: number,"cached_tokens"?: number,"cost_usd"?: number,"created_at"?: string,"dropped_count"?: number,"error"?: string | null,"findings_count"?: number,"finished_at"?: string | null,"id"?: string,"input_tokens"?: number,"model"?: string | null,"org_id"?: string,"output_tokens"?: number,"prompt_version"?: string | null,"scan_id"?: string,"started_at"?: string | null,"status"?: string,"steps"?: number
+                    "agent"?: string,"attempts"?: number,"cached_tokens"?: number,"cost_usd"?: number,"created_at"?: string,"dropped_count"?: number,"error"?: string | null,"findings_count"?: number,"finished_at"?: string | null,"id"?: string,"input_tokens"?: number,"model"?: string | null,"org_id"?: string,"output_tokens"?: number,"prompt_version"?: string | null,"scan_id"?: string,"started_at"?: string | null,"status"?: string,"steps"?: number,"trace_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -321,6 +321,40 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"eval_cases": {
+                  Row: {
+                    "attempt": number,"cost_usd": number,"created_at": string,"decoys_flagged": number,"details": NonNullable<Json>,"dropped": number,"duration_ms": number,"fn": number,"fp": number,"id": string,"repo": string,"run_id": string,"source": string,"tp": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt": number,"cost_usd"?: number,"created_at"?: string,"decoys_flagged"?: number,"details"?: NonNullable<Json>,"dropped"?: number,"duration_ms"?: number,"fn"?: number,"fp"?: number,"id"?: string,"repo": string,"run_id": string,"source": string,"tp"?: number
+                  }
+                  Update: {
+                    "attempt"?: number,"cost_usd"?: number,"created_at"?: string,"decoys_flagged"?: number,"details"?: NonNullable<Json>,"dropped"?: number,"duration_ms"?: number,"fn"?: number,"fp"?: number,"id"?: string,"repo"?: string,"run_id"?: string,"source"?: string,"tp"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "eval_cases_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "eval_runs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"eval_runs": {
+                  Row: {
+                    "budget_usd": number,"cost_usd": number,"created_at": string,"error": string | null,"finished_at": string | null,"git_sha": string | null,"golden_version": string,"id": string,"is_baseline": boolean,"label": string,"mode": string,"models": NonNullable<Json>,"prompt_versions": NonNullable<Json>,"repeats": number,"started_at": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "budget_usd"?: number,"cost_usd"?: number,"created_at"?: string,"error"?: string | null,"finished_at"?: string | null,"git_sha"?: string | null,"golden_version": string,"id"?: string,"is_baseline"?: boolean,"label": string,"mode": string,"models"?: NonNullable<Json>,"prompt_versions"?: NonNullable<Json>,"repeats"?: number,"started_at"?: string,"status"?: string
+                  }
+                  Update: {
+                    "budget_usd"?: number,"cost_usd"?: number,"created_at"?: string,"error"?: string | null,"finished_at"?: string | null,"git_sha"?: string | null,"golden_version"?: string,"id"?: string,"is_baseline"?: boolean,"label"?: string,"mode"?: string,"models"?: NonNullable<Json>,"prompt_versions"?: NonNullable<Json>,"repeats"?: number,"started_at"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"evidence": {
                   Row: {
                     "before_at": string | null,"before_data": Json | null,"before_result": string | null,"before_summary": string | null,"captured_at": string,"check_id": string | null,"data": NonNullable<Json>,"finding_id": string,"id": string,"kind": string,"org_id": string,"result": string | null,"summary": string
@@ -425,14 +459,14 @@ isOneToOne: false
                   ]
                 },"fix_prs": {
                   Row: {
-                    "app_id": string,"approved_at": string | null,"approved_by": string | null,"base_sha": string | null,"branch": string | null,"checks": NonNullable<Json>,"closed_at": string | null,"cost_usd": number,"created_at": string,"created_by": string | null,"diff": string | null,"edits": Json | null,"error": string | null,"files_changed": number | null,"finding_id": string,"id": string,"input_tokens": number,"lines_added": number | null,"lines_removed": number | null,"merged_at": string | null,"method": string,"model": string | null,"note": NonNullable<Json>,"opened_at": string | null,"opening_at": string | null,"org_id": string,"output_tokens": number,"patch_sha256": string | null,"pr_checked_at": string | null,"pr_number": number | null,"pr_url": string | null,"prompt_version": string | null,"repo_full_name": string | null,"risk": string | null,"status": string,"updated_at": string
+                    "app_id": string,"approved_at": string | null,"approved_by": string | null,"base_sha": string | null,"branch": string | null,"checks": NonNullable<Json>,"closed_at": string | null,"cost_usd": number,"created_at": string,"created_by": string | null,"diff": string | null,"edits": Json | null,"error": string | null,"files_changed": number | null,"finding_id": string,"id": string,"input_tokens": number,"lines_added": number | null,"lines_removed": number | null,"merged_at": string | null,"method": string,"model": string | null,"note": NonNullable<Json>,"opened_at": string | null,"opening_at": string | null,"org_id": string,"output_tokens": number,"patch_sha256": string | null,"plan_at_start": string | null,"pr_checked_at": string | null,"pr_number": number | null,"pr_url": string | null,"prompt_version": string | null,"repo_full_name": string | null,"risk": string | null,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "app_id": string,"approved_at"?: string | null,"approved_by"?: string | null,"base_sha"?: string | null,"branch"?: string | null,"checks"?: NonNullable<Json>,"closed_at"?: string | null,"cost_usd"?: number,"created_at"?: string,"created_by"?: string | null,"diff"?: string | null,"edits"?: Json | null,"error"?: string | null,"files_changed"?: number | null,"finding_id": string,"id"?: string,"input_tokens"?: number,"lines_added"?: number | null,"lines_removed"?: number | null,"merged_at"?: string | null,"method"?: string,"model"?: string | null,"note"?: NonNullable<Json>,"opened_at"?: string | null,"opening_at"?: string | null,"org_id": string,"output_tokens"?: number,"patch_sha256"?: string | null,"pr_checked_at"?: string | null,"pr_number"?: number | null,"pr_url"?: string | null,"prompt_version"?: string | null,"repo_full_name"?: string | null,"risk"?: string | null,"status"?: string,"updated_at"?: string
+                    "app_id": string,"approved_at"?: string | null,"approved_by"?: string | null,"base_sha"?: string | null,"branch"?: string | null,"checks"?: NonNullable<Json>,"closed_at"?: string | null,"cost_usd"?: number,"created_at"?: string,"created_by"?: string | null,"diff"?: string | null,"edits"?: Json | null,"error"?: string | null,"files_changed"?: number | null,"finding_id": string,"id"?: string,"input_tokens"?: number,"lines_added"?: number | null,"lines_removed"?: number | null,"merged_at"?: string | null,"method"?: string,"model"?: string | null,"note"?: NonNullable<Json>,"opened_at"?: string | null,"opening_at"?: string | null,"org_id": string,"output_tokens"?: number,"patch_sha256"?: string | null,"plan_at_start"?: string | null,"pr_checked_at"?: string | null,"pr_number"?: number | null,"pr_url"?: string | null,"prompt_version"?: string | null,"repo_full_name"?: string | null,"risk"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "app_id"?: string,"approved_at"?: string | null,"approved_by"?: string | null,"base_sha"?: string | null,"branch"?: string | null,"checks"?: NonNullable<Json>,"closed_at"?: string | null,"cost_usd"?: number,"created_at"?: string,"created_by"?: string | null,"diff"?: string | null,"edits"?: Json | null,"error"?: string | null,"files_changed"?: number | null,"finding_id"?: string,"id"?: string,"input_tokens"?: number,"lines_added"?: number | null,"lines_removed"?: number | null,"merged_at"?: string | null,"method"?: string,"model"?: string | null,"note"?: NonNullable<Json>,"opened_at"?: string | null,"opening_at"?: string | null,"org_id"?: string,"output_tokens"?: number,"patch_sha256"?: string | null,"pr_checked_at"?: string | null,"pr_number"?: number | null,"pr_url"?: string | null,"prompt_version"?: string | null,"repo_full_name"?: string | null,"risk"?: string | null,"status"?: string,"updated_at"?: string
+                    "app_id"?: string,"approved_at"?: string | null,"approved_by"?: string | null,"base_sha"?: string | null,"branch"?: string | null,"checks"?: NonNullable<Json>,"closed_at"?: string | null,"cost_usd"?: number,"created_at"?: string,"created_by"?: string | null,"diff"?: string | null,"edits"?: Json | null,"error"?: string | null,"files_changed"?: number | null,"finding_id"?: string,"id"?: string,"input_tokens"?: number,"lines_added"?: number | null,"lines_removed"?: number | null,"merged_at"?: string | null,"method"?: string,"model"?: string | null,"note"?: NonNullable<Json>,"opened_at"?: string | null,"opening_at"?: string | null,"org_id"?: string,"output_tokens"?: number,"patch_sha256"?: string | null,"plan_at_start"?: string | null,"pr_checked_at"?: string | null,"pr_number"?: number | null,"pr_url"?: string | null,"prompt_version"?: string | null,"repo_full_name"?: string | null,"risk"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -449,6 +483,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "fix_prs_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"internal_orgs": {
+                  Row: {
+                    "created_at": string,"org_id": string,"reason": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"org_id": string,"reason": string
+                  }
+                  Update: {
+                    "created_at"?: string,"org_id"?: string,"reason"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "internal_orgs_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: true
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"org_invites": {
+                  Row: {
+                    "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"created_by": string,"email": string,"expires_at": string,"id": string,"org_id": string,"role": string,"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by": string,"email": string,"expires_at"?: string,"id"?: string,"org_id": string,"role": string,"token_hash": string
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"org_id"?: string,"role"?: string,"token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "org_invites_org_id_fkey"
       columns: ["org_id"]
 isOneToOne: false
       referencedRelation: "orgs"
@@ -523,14 +597,14 @@ isOneToOne: false
                   ]
                 },"scans": {
                   Row: {
-                    "app_id": string,"canceled_by": string | null,"commit_sha": string | null,"created_at": string,"error": string | null,"finished_at": string | null,"heartbeat_at": string | null,"id": string,"index_id": string | null,"kind": string,"live_message": string | null,"live_ms": number | null,"live_status": string,"org_id": string,"progress": number,"run_id": string | null,"score": number | null,"started_at": string | null,"status": string,"summary": Json | null,"trigger": string
+                    "app_id": string,"canceled_by": string | null,"commit_sha": string | null,"created_at": string,"error": string | null,"finished_at": string | null,"heartbeat_at": string | null,"id": string,"index_id": string | null,"kind": string,"live_message": string | null,"live_ms": number | null,"live_status": string,"org_id": string,"plan_at_start": string | null,"progress": number,"run_id": string | null,"score": number | null,"started_at": string | null,"status": string,"summary": Json | null,"trigger": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "app_id": string,"canceled_by"?: string | null,"commit_sha"?: string | null,"created_at"?: string,"error"?: string | null,"finished_at"?: string | null,"heartbeat_at"?: string | null,"id"?: string,"index_id"?: string | null,"kind"?: string,"live_message"?: string | null,"live_ms"?: number | null,"live_status"?: string,"org_id": string,"progress"?: number,"run_id"?: string | null,"score"?: number | null,"started_at"?: string | null,"status"?: string,"summary"?: Json | null,"trigger"?: string
+                    "app_id": string,"canceled_by"?: string | null,"commit_sha"?: string | null,"created_at"?: string,"error"?: string | null,"finished_at"?: string | null,"heartbeat_at"?: string | null,"id"?: string,"index_id"?: string | null,"kind"?: string,"live_message"?: string | null,"live_ms"?: number | null,"live_status"?: string,"org_id": string,"plan_at_start"?: string | null,"progress"?: number,"run_id"?: string | null,"score"?: number | null,"started_at"?: string | null,"status"?: string,"summary"?: Json | null,"trigger"?: string
                   }
                   Update: {
-                    "app_id"?: string,"canceled_by"?: string | null,"commit_sha"?: string | null,"created_at"?: string,"error"?: string | null,"finished_at"?: string | null,"heartbeat_at"?: string | null,"id"?: string,"index_id"?: string | null,"kind"?: string,"live_message"?: string | null,"live_ms"?: number | null,"live_status"?: string,"org_id"?: string,"progress"?: number,"run_id"?: string | null,"score"?: number | null,"started_at"?: string | null,"status"?: string,"summary"?: Json | null,"trigger"?: string
+                    "app_id"?: string,"canceled_by"?: string | null,"commit_sha"?: string | null,"created_at"?: string,"error"?: string | null,"finished_at"?: string | null,"heartbeat_at"?: string | null,"id"?: string,"index_id"?: string | null,"kind"?: string,"live_message"?: string | null,"live_ms"?: number | null,"live_status"?: string,"org_id"?: string,"plan_at_start"?: string | null,"progress"?: number,"run_id"?: string | null,"score"?: number | null,"started_at"?: string | null,"status"?: string,"summary"?: Json | null,"trigger"?: string
                   }
                   Relationships: [
                     {
@@ -618,6 +692,9 @@ isOneToOne: false
 "begin_billing_event":
 { Args: { "p_event_id": string,"p_provider": string,"p_type": string }; Returns: string
                            },
+"cancel_invite":
+{ Args: { "p_actor": string,"p_invite_id": string,"p_org_id": string }; Returns: boolean
+                           },
 "cancel_scan":
 { Args: { "p_org_id": string,"p_scan_id": string,"p_user_id": string }; Returns: boolean
                            },
@@ -633,6 +710,9 @@ isOneToOne: false
 "claim_scan":
 { Args: { "p_org_id": string,"p_run_id": string,"p_scan_id": string }; Returns: string
                            },
+"cost_report":
+{ Args: { "p_from": string,"p_to": string }; Returns: Json
+                           },
 "digest_orgs":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
@@ -644,6 +724,15 @@ isOneToOne: false
                            },
 "dunning_target":
 { Args: { "p_org_id": string,"p_subscription_ref": string }; Returns: Json
+                           },
+"eval_gate":
+{ Args: { "p_run_id": string }; Returns: Json
+                           },
+"eval_scoreboard":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
+"eval_summary":
+{ Args: { "p_run_id": string }; Returns: Json
                            },
 "expire_entitlements":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -659,6 +748,9 @@ isOneToOne: false
                            },
 "finish_code_index":
 { Args: { "p_index_id": string,"p_keep"?: number,"p_org_id": string }; Returns: undefined
+                           },
+"finish_eval_run":
+{ Args: { "p_error"?: string,"p_run_id": string,"p_status": string }; Returns: boolean
                            },
 "finish_scan":
 { Args: { "p_error"?: string,"p_org_id": string,"p_scan_id": string,"p_status"?: string }; Returns: number
@@ -677,6 +769,11 @@ isOneToOne: false
                            },
 "latest_ready_index":
 { Args: { "p_app_id": string,"p_org_id": string }; Returns: string
+                           },
+"list_members":
+{ Args: { "p_actor": string,"p_org_id": string }; Returns: {
+              "email": string,"joined_at": string,"role": string,"user_id": string
+            }[]
                            },
 "mark_digest_sent":
 { Args: { "p_org_id": string,"p_provider_id": string,"p_user_id": string,"p_week": string }; Returns: undefined
@@ -705,6 +802,12 @@ isOneToOne: false
 "record_agent_attempt":
 { Args: { "p_agent": string,"p_org_id": string,"p_scan_id": string,"p_usage": Json }; Returns: number
                            },
+"remove_member":
+{ Args: { "p_actor": string,"p_org_id": string,"p_user_id": string }; Returns: string
+                           },
+"replace_invite":
+{ Args: { "p_actor": string,"p_email": string,"p_org_id": string }; Returns: string
+                           },
 "reuse_embeddings":
 { Args: { "p_app_id": string,"p_new_index_id": string,"p_org_id": string }; Returns: number
                            },
@@ -719,6 +822,9 @@ isOneToOne: false
                            },
 "save_connection":
 { Args: { "p_actor_id"?: string,"p_app_id"?: string,"p_external_id": string,"p_org_id": string,"p_provider": string,"p_secret"?: string }; Returns: string
+                           },
+"save_eval_case":
+{ Args: { "p_case": Json,"p_run_id": string }; Returns: number
                            },
 "save_findings":
 { Args: { "p_app_id": string,"p_findings": Json,"p_org_id": string,"p_scan_id": string }; Returns: number
@@ -737,11 +843,17 @@ isOneToOne: false
               "chunk_id": number,"content": string,"end_line": number,"matched_by": string,"path": string,"score": number,"start_line": number,"symbol": string
             }[]
                            },
+"set_agent_trace":
+{ Args: { "p_agent": string,"p_org_id": string,"p_scan_id": string,"p_trace_id": string }; Returns: boolean
+                           },
 "set_connection_status":
 { Args: { "p_connection_id": string,"p_org_id": string,"p_status": string }; Returns: boolean
                            },
 "set_dispute_state":
 { Args: { "p_org_id": string,"p_provider": string,"p_source_ref": string,"p_state": string }; Returns: string
+                           },
+"set_eval_baseline":
+{ Args: { "p_run_id": string }; Returns: undefined
                            },
 "set_fix_pr_state":
 { Args: { "p_fix_id": string,"p_org_id": string,"p_state": string }; Returns: undefined
@@ -755,6 +867,9 @@ isOneToOne: false
 "set_run_step":
 { Args: { "p_detail"?: string,"p_kind": string,"p_org_id": string,"p_run_id": string,"p_status": string,"p_step": string }; Returns: string
                            },
+"start_eval_run":
+{ Args: { "p_run": Json }; Returns: string
+                           },
 "start_fix":
 { Args: { "p_finding_id": string,"p_method": string,"p_org_id": string,"p_user_id": string }; Returns: string
                            },
@@ -766,6 +881,11 @@ isOneToOne: false
                            },
 "sync_guardian":
 { Args: { "p_app_id": string,"p_cancel_at_period_end": boolean,"p_event_at": string,"p_org_id": string,"p_period_end": string,"p_provider": string,"p_provider_status": string,"p_subscription_ref": string }; Returns: string
+                           },
+"use_invite":
+{ Args: { "p_accept": boolean,"p_token_hash": string,"p_user_id": string }; Returns: {
+              "outcome": string,"workspace_id": string,"workspace_name": string,"workspace_slug": string
+            }[]
                            }
           }
           Enums: {

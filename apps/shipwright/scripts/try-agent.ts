@@ -8,7 +8,7 @@
 // It needs: a READY code index of the app, ANTHROPIC_API_KEY and the Supabase admin keys in apps/shipwright/.env.local.
 import { parseArgs } from "node:util";
 import { isAuditAIConfigured } from "../src/env";
-import { AUDIT_MODEL } from "../src/lib/ai/models";
+import { AUDIT_MODELS, auditModelKeyFor } from "../src/lib/ai/models";
 import { runSpecialistLive } from "../src/lib/audit/agents/live";
 import { SPECIALISTS } from "../src/lib/audit/agents/specialists";
 import { AREAS, type Area } from "../src/lib/audit/catalog";
@@ -70,7 +70,7 @@ async function main(): Promise<void> {
   const { files, chunksByPath, filesTruncated, chunksTruncated } = await loadAuditInputs({ orgId, appId: values.app, indexId: index.id });
   const ruleFindings = runRules({ files, chunksByPath });
   console.log(`\nApp indexed at commit ${index.commitSha.slice(0, 7)}: ${files.length} files, ${[...chunksByPath.values()].reduce((sum, c) => sum + c.length, 0)} chunks${filesTruncated || chunksTruncated ? " (TRUNCATED)" : ""}, ${ruleFindings.length} rule findings.`);
-  console.log(`Running the ${agent} agent on ${AUDIT_MODEL.id} (limits: ${JSON.stringify(config.limits)})...\n`);
+  console.log(`Running the ${agent} agent on ${AUDIT_MODELS[auditModelKeyFor(agent)].id} (limits: ${JSON.stringify(config.limits)})...\n`);
 
   const started = Date.now();
   const result = await runSpecialistLive(
@@ -95,7 +95,7 @@ async function main(): Promise<void> {
   console.log(`cost:              $${result.costUsd}`);
   console.log(`time:              ${ms} ms`);
   console.log(`injectionNoticed:  ${result.injectionNoticed}`);
-  console.log(`prompt / model:    ${result.promptVersion} / ${result.model} (SHIPWRIGHT_AUDIT_MODEL=${AUDIT_MODEL.key})`);
+  console.log(`prompt / model:    ${result.promptVersion} / ${result.model} (${auditModelKeyFor(agent)})`);
   if (result.summary) console.log(`\nsummary: ${clean(result.summary)}`);
   console.log("");
 }

@@ -6,7 +6,6 @@ export function BillingSkeleton() {
     <div role="status" aria-busy="true" className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <span className="sr-only">Loading your billing…</span>
       <div aria-hidden className="flex flex-col gap-3">
-        <Skeleton className="h-4 w-24" />
         <Skeleton className="h-10 w-2/3 max-w-md" />
       </div>
       <div aria-hidden className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:p-6">

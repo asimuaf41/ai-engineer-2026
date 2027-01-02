@@ -1,58 +1,21 @@
 // repo-rules: allow-secret-samples
 // The Vibe Notes demo app has a planted bug: a service key with a browser prefix. Its variable name has to appear in this file.
 //
-// The end-to-end check: the 10 files of the Vibe Notes demo are read like the index reads a repo (the real mapFile + chunkFile,
+// The end-to-end check: the files of the Vibe Notes demo (evals/audit/golden/fixtures/vibe-notes/) are read like the index reads a repo (the real mapFile + chunkFile,
 // only the kinds the audit loads), runRules runs on them, and the result is compared with the answer key in
 // evals/audit/vibe-notes.expected.json (the rows whose detector is "rule"). The demo repo is stored with a ".txt" added to every
 // file (so no tool compiles or lints it), and env.txt stands for ".env".
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { chunkFile } from "../../code-index/chunk.ts";
-import { mapFile } from "../../code-index/code-map.ts";
-import type { RepoFile } from "../../code-index/unpack-repo.ts";
-import { AUDIT_CHUNK_KINDS } from "../kinds.ts";
+import { fixtureFiles, fixtureInputs } from "../../../../evals/audit/fixtures.ts";
 import { runRules } from "./index.ts";
-import type { AuditChunkRow, CodeFileRow } from "./types.ts";
 
-const FIXTURES = fileURLToPath(new URL("./__fixtures__/vibe-notes/", import.meta.url));
 const KEY_FILE = fileURLToPath(new URL("../../../../evals/audit/vibe-notes.expected.json", import.meta.url));
-const HAS_ENV = existsSync(`${FIXTURES}env.txt`);
-
-function walk(dir: string, prefix = ""): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(`${dir}${entry.name}/`, `${prefix}${entry.name}/`) : [`${prefix}${entry.name}`]));
-}
-
-const realPath = (stored: string) => (stored === "env.txt" ? ".env" : stored.replace(/\.txt$/, ""));
-
-function loadInputs() {
-  const kinds: readonly string[] = AUDIT_CHUNK_KINDS;
-  const files: CodeFileRow[] = [];
-  const chunksByPath = new Map<string, AuditChunkRow[]>();
-  for (const stored of walk(FIXTURES).sort()) {
-    const text = readFileSync(`${FIXTURES}${stored}`, "utf8");
-    const repoFile: RepoFile = { path: realPath(stored), text, sizeBytes: Buffer.byteLength(text) };
-    const info = mapFile(repoFile);
-    files.push({
-      path: info.path,
-      language: info.language,
-      kind: info.kind,
-      sizeBytes: info.sizeBytes,
-      sha256: info.sha256,
-      symbols: [],
-      imports: info.imports,
-      envVars: info.envVars,
-      isClient: info.isClient,
-      redactions: info.redactions,
-    });
-    if (kinds.includes(info.kind)) {
-      chunksByPath.set(info.path, chunkFile(repoFile, info).map((c) => ({ path: c.path, symbol: c.symbol, startLine: c.startLine, endLine: c.endLine, content: c.content })));
-    }
-  }
-  return { files, chunksByPath };
-}
+const HAS_ENV = fixtureFiles("vibe-notes").includes("env.txt");
+const loadInputs = () => fixtureInputs("vibe-notes");
 
 const keySchema = z.object({
   expected: z.array(z.object({ id: z.number(), ruleId: z.string(), path: z.string(), detector: z.string(), severity: z.string() })),
@@ -64,8 +27,8 @@ const ruleRows = key.expected.filter((row) => row.detector === "rule" && (HAS_EN
 const findings = runRules(loadInputs());
 const pair = (ruleId: string, path: string) => `${ruleId} | ${path}`;
 
-test("vibe-notes: the fixtures are all there (9 files, plus env.txt when copied)", () => {
-  assert.equal(walk(FIXTURES).length, HAS_ENV ? 10 : 9);
+test("vibe-notes: the fixtures are all there (11 files, plus env.txt when copied)", () => {
+  assert.equal(fixtureFiles("vibe-notes").length, HAS_ENV ? 12 : 11);
 });
 
 test("vibe-notes: every rule row of the answer key is found, with the key's severity", () => {

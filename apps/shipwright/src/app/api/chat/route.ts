@@ -12,10 +12,13 @@ import {
   streamText,
   toUIMessageStream,
 } from "ai";
+import { after } from "next/server";
 import { env } from "@/env";
 import { demoScript } from "@/lib/ask/demo-script";
 import { askTools, ToolUserError } from "@/lib/ask/tools";
 import type { AskMessage } from "@/lib/ask/tools";
+import { flushTraces, withTraceName } from "@/lib/observability/flush";
+import { aiTelemetry } from "@/lib/observability/telemetry";
 import { clientIp, spendQuestion, visitorKey } from "@/lib/quota";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -103,25 +106,32 @@ export async function POST(req: Request) {
 
   console.info(`[api/chat] client=${client} mode=${spend.mode} messages=${result.data.length} left=${spend.quota.remaining}`);
 
-  const stream = streamText({
-    model: useLive && apiKey ? createChatModel({ apiKey }) : createScriptedModel(demoScript),
-    instructions: INSTRUCTIONS,
-    // Only the last 20 messages: keeps long chats cheap and inside the context window.
-    messages: await convertToModelMessages(result.data.slice(-20)),
-    tools: askTools,
-    // openFixPR changes the founder's repo: it only runs after they click Approve.
-    toolApproval: { openFixPR: "user-approval" },
-    // The browser sends the whole history, so it could send a fake approval. With a secret, the
-    // server signs each approval request and refuses approvals it didn't sign.
-    experimental_toolApprovalSecret: env.TOOL_APPROVAL_SECRET,
-    stopWhen: isStepCount(5),
-    maxOutputTokens: 4000, // thinking tokens count too
-    providerOptions: useLive ? CHAT_PROVIDER_OPTIONS : undefined,
-    // The Stop button aborts the request; this makes it stop the model too.
-    abortSignal: req.signal,
-    onAbort: ({ steps }) => console.info(`[api/chat] stopped by the user after ${steps.length} step(s)`),
-    experimental_transform: smoothStream({ chunking: "word" }),
-  });
+  // Runs once the whole answer has been sent.
+  after(() => flushTraces());
+
+  const modelMessages = await convertToModelMessages(result.data.slice(-20));
+  const stream = withTraceName("chat.ask", () =>
+    streamText({
+      telemetry: aiTelemetry({ functionId: "chat.ask", kind: "chat" }),
+      model: useLive && apiKey ? createChatModel({ apiKey }) : createScriptedModel(demoScript),
+      instructions: INSTRUCTIONS,
+      // Only the last 20 messages: keeps long chats cheap and inside the context window.
+      messages: modelMessages,
+      tools: askTools,
+      // openFixPR changes the founder's repo: it only runs after they click Approve.
+      toolApproval: { openFixPR: "user-approval" },
+      // The browser sends the whole history, so it could send a fake approval. With a secret, the
+      // server signs each approval request and refuses approvals it didn't sign.
+      experimental_toolApprovalSecret: env.TOOL_APPROVAL_SECRET,
+      stopWhen: isStepCount(5),
+      maxOutputTokens: 4000, // thinking tokens count too
+      providerOptions: useLive ? CHAT_PROVIDER_OPTIONS : undefined,
+      // The Stop button aborts the request; this makes it stop the model too.
+      abortSignal: req.signal,
+      onAbort: ({ steps }) => console.info(`[api/chat] stopped by the user after ${steps.length} step(s)`),
+      experimental_transform: smoothStream({ chunking: "word" }),
+    }),
+  );
 
   return createUIMessageStreamResponse({
     // Tells proxies not to gzip the response: compression makes them buffer, and the answer

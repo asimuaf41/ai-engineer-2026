@@ -29,7 +29,7 @@ export function ConnectView({
   const state = deriveConnectState(input);
   const error = connectErrorFor(errorValue);
 
-  const hrefs = connectHrefs(slug);
+  const hrefs = connectHrefs(slug, input.github.status === "connected" ? input.github.repo.appId : undefined);
   const pageHref = hrefs.page;
   const githubConnectHref = hrefs.githubConnect;
   const supabaseConnectHref = hrefs.supabaseConnect;
@@ -69,10 +69,10 @@ export function ConnectView({
           state={state.supabase}
           tag={<Badge variant="outline">Optional</Badge>}
           summary={
-            <SupabaseSummary slug={slug} step={input.supabase} canManage={state.canManage} skipped={state.supabase === "skipped"} connectHref={supabaseConnectHref} actions={actions} />
+            <SupabaseSummary slug={slug} appId={githubDone?.repo.appId} step={input.supabase} canManage={state.canManage} skipped={state.supabase === "skipped"} connectHref={supabaseConnectHref} actions={actions} />
           }
         >
-          <SupabaseBody slug={slug} step={input.supabase} canManage={state.canManage} connectHref={supabaseConnectHref} pageHref={pageHref} skipHref={skipHref} actions={actions} />
+          <SupabaseBody slug={slug} appId={githubDone?.repo.appId} step={input.supabase} canManage={state.canManage} connectHref={supabaseConnectHref} pageHref={pageHref} skipHref={skipHref} actions={actions} />
         </StepShell>
 
         <StepShell number={3} title="Ready for your first scan" state={state.ready} summary={<p>Finish the steps above first.</p>}>

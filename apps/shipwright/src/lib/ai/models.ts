@@ -5,28 +5,31 @@ import "server-only";
 import { createAuditModel } from "@repo/ai/audit-model";
 import { MODELS } from "@repo/ai/models";
 import { env } from "@/env";
-import { AUDIT_MODELS, auditProviderOptionsFor, costOfModel, type UsageLike } from "./audit-models-core";
+import type { Area } from "@/lib/audit/catalog";
+import { AUDIT_MODELS, auditProviderOptionsFor, costOfModel, modelKeyForArea, type AuditModelKey, type UsageLike } from "./audit-models-core";
 
 export { AUDIT_MODELS };
+export { AUDIT_MODEL_BY_AREA } from "./audit-models-core";
 export type { AuditModelKey } from "./audit-models-core";
 
 // The chat model (Day 7). Its id is MODELS.chat in @repo/ai/models; this is the same value, not a second copy.
 export const CHAT_MODEL = MODELS.chat;
 
-// Haiku while building and testing; Day 22 picks the production model with evals.
-export const AUDIT_MODEL = AUDIT_MODELS[env.SHIPWRIGHT_AUDIT_MODEL ?? "haiku"];
+// The model one audit agent runs on: AUDIT_MODEL_BY_AREA, unless SHIPWRIGHT_AUDIT_MODEL is set (development only).
+export const auditModelKeyFor = (area: Area): AuditModelKey => modelKeyForArea(area, env.SHIPWRIGHT_AUDIT_MODEL, process.env.NODE_ENV === "production");
 
-// The model an audit agent runs on.
-export function auditModel() {
+// One audit model by key, with its own price and options. The app picks the key with auditModelKeyFor; the eval can name it.
+export function auditModelSetup(key: AuditModelKey) {
   const apiKey = env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set. Check isAuditAIConfigured() first.");
-  return createAuditModel({ apiKey, model: AUDIT_MODEL.key });
+  const chosen = AUDIT_MODELS[key];
+  return {
+    model: createAuditModel({ apiKey, model: key }),
+    modelId: chosen.id,
+    providerOptions: auditProviderOptionsFor(key),
+    costOf: (usage: UsageLike): number => costOfModel(chosen, usage),
+  };
 }
-
-export const auditProviderOptions = () => auditProviderOptionsFor(AUDIT_MODEL.key);
-
-// Dollars for one call on the chosen audit model. Pass the `usage` the AI SDK returns.
-export const costOf = (usage: UsageLike): number => costOfModel(AUDIT_MODEL, usage);
 
 // The model that writes fixes (Day 18). Same three choices and the same provider options as audits, picked on its own because a
 // fix may deserve a stronger model than a scan. Haiku while building.

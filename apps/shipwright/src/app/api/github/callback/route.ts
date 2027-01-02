@@ -33,12 +33,15 @@ const Query = z.object({
 });
 
 // Send the person back to the connect page with one of OUR error codes (never anything from the address).
-function back(code: ConnectErrorCode, slug: string | undefined): never {
-  redirect(slug ? `/o/${slug}/connect?error=${code}` : `/onboarding?error=${code}`);
+// The app the person was setting up, from the signed state (checked again: only an id may go into the address).
+const appQuery = (app: string | undefined): string => (z.guid().safeParse(app).success ? `app=${app}&` : "");
+
+function back(code: ConnectErrorCode, slug: string | undefined, app?: string): never {
+  redirect(slug ? `/o/${slug}/connect?${appQuery(app)}error=${code}` : `/onboarding?error=${code}`);
 }
 
 // Return A. The token is thrown away as soon as we have the list.
-async function afterAuthorize(code: string, slug: string, orgId: string): Promise<never> {
+async function afterAuthorize(code: string, slug: string, orgId: string, app: string | undefined): Promise<never> {
   let installations: FoundInstallation[] = [];
   let problem: ConnectErrorCode | null = null;
   let userToken: string | null = null;
@@ -52,7 +55,7 @@ async function afterAuthorize(code: string, slug: string, orgId: string): Promis
   } finally {
     if (userToken) await revokeUserToken(userToken);
   }
-  if (problem) back(problem, slug);
+  if (problem) back(problem, slug, app);
 
   // Still an owner or admin of the workspace the flow was started for? (Roles can change within the 10 minutes.)
   const { org, userId } = await requireOrg(slug, ADMIN_ROLES);
@@ -64,13 +67,13 @@ async function afterAuthorize(code: string, slug: string, orgId: string): Promis
     // belong to), the same trust as the check in return B.
     await saveConnection({ orgId: org.id, provider: "github_app", externalId: String(choice.id), actorId: userId });
     await recordAudit({ orgId: org.id, actorId: userId, action: "connection.github.created", metadata: { installation_id: choice.id, setup_action: "existing" } });
-    redirect(`/o/${slug}/connect?step=repo`);
+    redirect(`/o/${slug}/connect?${appQuery(app)}step=repo`);
   }
 
   // Not installed yet (or several accounts: GitHub's own account chooser decides). The first state is used up: make a new one.
   const config = getGitHubConfig();
-  const next = config ? githubInstallUrl(config.GITHUB_APP_SLUG, await createState({ orgId: org.id, provider: "github", extra: { slug: org.slug } })) : null;
-  if (!next) back("github_not_configured", slug);
+  const next = config ? githubInstallUrl(config.GITHUB_APP_SLUG, await createState({ orgId: org.id, provider: "github", extra: { slug: org.slug, ...(app ? { app } : {}) } })) : null;
+  if (!next) back("github_not_configured", slug, app);
   redirect(next);
 }
 
@@ -82,20 +85,21 @@ export async function GET(request: NextRequest) {
   if (!state.ok) back("github_state", state.slug);
   const slug = state.extra.slug;
   if (!slug) back("github_state", undefined);
+  const app = state.extra.app;
 
   // They pressed "Cancel" on GitHub's authorize page.
-  if (raw.error === "access_denied") back("access_denied", slug);
+  if (raw.error === "access_denied") back("access_denied", slug, app);
 
   const parsed = Query.safeParse(raw);
-  if (!parsed.success) back("github_failed", slug);
+  if (!parsed.success) back("github_failed", slug, app);
   const { code, installation_id: installationId, setup_action: setupAction } = parsed.data;
 
   const kind = classifyReturn({ code, installationId, setupAction });
   // A member asked their GitHub org owner to approve the app. Nothing to connect yet: show the "waiting" message.
-  if (kind === "request") redirect(`/o/${slug}/connect?status=github_pending`);
+  if (kind === "request") redirect(`/o/${slug}/connect?${appQuery(app)}status=github_pending`);
   // Return A: they only proved who they are. Look for an installation they already have.
-  if (kind === "authorized" && code) return afterAuthorize(code, slug, state.orgId);
-  if (kind !== "installed" || !code || !installationId) back("github_failed", slug);
+  if (kind === "authorized" && code) return afterAuthorize(code, slug, state.orgId, app);
+  if (kind !== "installed" || !code || !installationId) back("github_failed", slug, app);
 
   // 2 and 3. Swap the code, check the installation is really theirs, and always throw the token away.
   let problem: ConnectErrorCode | null = null;
@@ -110,7 +114,7 @@ export async function GET(request: NextRequest) {
   } finally {
     if (userToken) await revokeUserToken(userToken);
   }
-  if (problem && isConnectErrorCode(problem)) back(problem, slug);
+  if (problem && isConnectErrorCode(problem)) back(problem, slug, app);
 
   // 4. Still an owner or admin of the workspace the flow was started for? (Roles can change within the 10 minutes.)
   const { org, userId } = await requireOrg(slug, ADMIN_ROLES);
@@ -124,5 +128,5 @@ export async function GET(request: NextRequest) {
     metadata: { installation_id: installationId, setup_action: setupAction ?? null },
   });
 
-  redirect(`/o/${slug}/connect?step=repo`);
+  redirect(`/o/${slug}/connect?${appQuery(app)}step=repo`);
 }

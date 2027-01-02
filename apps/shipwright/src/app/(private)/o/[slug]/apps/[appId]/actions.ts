@@ -1,8 +1,8 @@
 "use server";
 
 // "Index my code". A Server Action is a public endpoint, so everything is checked here again, whatever the page showed:
-// the person must be an OWNER or ADMIN of this workspace, the app must belong to it, and it must be the app that the
-// GitHub connection is linked to. The repository and branch come from our database, never from the form.
+// the person must be an OWNER or ADMIN of this workspace, the app must belong to it, and the workspace's GitHub connection
+// must be active. The repository and branch come from our database, never from the form.
 //
 // The click returns at once: the slow part (download, read, embed) runs after the response, in runIndex().
 import { after } from "next/server";
@@ -32,14 +32,15 @@ export async function startIndex(slug: string, appId: string): Promise<void> {
   // The app must belong to this workspace (checked on the server, with the workspace in the filter).
   const app = await getAppForIndex({ orgId: org.id, appId: parsed.data.appId });
   if (!app) redirect(`${page}?error=unknown`);
+  const appPage = `${page}?app=${parsed.data.appId}`;
 
-  // An active GitHub connection that is linked to THIS app. The installation id is saved there, not in the form.
+  // The workspace's active GitHub connection. The installation id is saved there, not in the form.
   const gh = await findConnection(await createClient(), org.id, "github_app");
   const installationId = Number(gh?.external_id);
-  if (!gh || gh.status !== "active" || gh.app_id !== parsed.data.appId || !Number.isSafeInteger(installationId)) {
-    redirect(`${page}?error=needs_reconnect`);
+  if (!gh || gh.status !== "active" || !Number.isSafeInteger(installationId)) {
+    redirect(`${appPage}&error=needs_reconnect`);
   }
-  if (!isEmbeddingConfigured()) redirect(`${page}?error=indexing_unavailable`);
+  if (!isEmbeddingConfigured()) redirect(`${appPage}&error=indexing_unavailable`);
 
   // A run that was stopped halfway (the server was restarted, or it ran out of time) must not block this app for ever.
   const timedOut = explainIndexError(new IndexTimeoutError()).message;
@@ -55,7 +56,7 @@ export async function startIndex(slug: string, appId: string): Promise<void> {
     const code = (error as { code?: unknown }).code;
     failure = code === "23505" ? "already_indexing" : explainIndexError(error).code === "github_access" ? "needs_reconnect" : "unknown";
   }
-  if (failure || !indexId || !commitSha) redirect(`${page}?error=${failure ?? "unknown"}`);
+  if (failure || !indexId || !commitSha) redirect(`${appPage}&error=${failure ?? "unknown"}`);
 
   await recordAudit({ orgId: org.id, actorId: userId, action: "code_index.started", metadata: { index_id: indexId, app_id: parsed.data.appId } });
 

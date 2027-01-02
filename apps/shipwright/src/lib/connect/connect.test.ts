@@ -211,3 +211,11 @@ test("a long list is cut to 50 shown, but the search still looks through ALL of 
   assert.deepEqual(filterBy(repos, "service-119", text).map(text), ["acme/service-119"]);
   assert.equal(filterBy(repos, "service-11", text).length, 10);
 });
+
+test("links for one app carry its id, encoded, so every round trip comes back to it", () => {
+  const hrefs = connectHrefs("acme", "a&b");
+  assert.equal(hrefs.page, "/o/acme/connect?app=a%26b");
+  assert.equal(hrefs.githubConnect, "/api/github/install?org=acme&app=a%26b");
+  assert.equal(hrefs.supabaseConnect, "/api/supabase/connect?org=acme&app=a%26b");
+  assert.equal(hrefs.skip, "/o/acme/connect?app=a%26b&step=ready");
+});

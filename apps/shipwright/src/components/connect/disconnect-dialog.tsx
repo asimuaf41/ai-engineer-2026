@@ -13,7 +13,7 @@ const COPY = {
   github: {
     trigger: "Disconnect GitHub",
     title: "Disconnect GitHub?",
-    what: "We remove the link between Shipwright and your GitHub installation, and delete the code index of this workspace's repository (the map of your code and the pieces we made searchable). We didn't store a GitHub token, so there is nothing else to delete. While an app has a paid plan or paid Expert work, you can't disconnect.",
+    what: "We remove the link between Shipwright and your GitHub installation, and remove every app in this workspace with its code index and audit results. We didn't store a GitHub token, so there is nothing else to delete. While an app has a paid plan or paid Expert work, you can't disconnect.",
     more: "Shipwright stays installed on GitHub until you uninstall it there. If you want to connect again from scratch, uninstall it first.",
     linkLabel: "Open your GitHub installations",
     href: "https://github.com/settings/installations",
@@ -21,7 +21,7 @@ const COPY = {
   supabase: {
     trigger: "Disconnect Supabase",
     title: "Disconnect Supabase?",
-    what: "We delete the access tokens we stored for your Supabase account. Shipwright can no longer reach your Supabase projects.",
+    what: "We delete the access tokens we stored for your Supabase account. Shipwright can no longer reach your Supabase projects, and no app in this workspace stays linked to one.",
     more: "You can also remove Shipwright's access any time from your Supabase account.",
     linkLabel: "Open Supabase",
     href: "https://supabase.com/dashboard",
@@ -44,7 +44,9 @@ function ConfirmButton() {
   );
 }
 
-export function DisconnectDialog({ slug, kind, action }: { slug: string; kind: "github" | "supabase"; action: FormAction }) {
+type Props = { slug: string; appId?: string | undefined; appCount?: number | undefined; kind: "github" | "supabase"; action: FormAction };
+
+export function DisconnectDialog({ slug, appId, appCount, kind, action }: Props) {
   const copy = COPY[kind];
   return (
     <Dialog>
@@ -58,6 +60,11 @@ export function DisconnectDialog({ slug, kind, action }: { slug: string; kind: "
           <DialogTitle>{copy.title}</DialogTitle>
           <DialogDescription>{copy.what}</DialogDescription>
         </DialogHeader>
+        {kind === "github" && appCount !== undefined ? (
+          <p className="text-sm font-medium">
+            This removes {appCount} {appCount === 1 ? "app" : "apps"}.
+          </p>
+        ) : null}
         <p className="text-sm text-muted-foreground">{copy.more}</p>
         <a
           href={copy.href}
@@ -78,6 +85,7 @@ export function DisconnectDialog({ slug, kind, action }: { slug: string; kind: "
           <form action={action}>
             <input type="hidden" name="slug" value={slug} />
             <input type="hidden" name="kind" value={kind} />
+            {appId ? <input type="hidden" name="appId" value={appId} /> : null}
             <ConfirmButton />
           </form>
         </DialogFooter>

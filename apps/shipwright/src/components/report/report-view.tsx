@@ -59,15 +59,6 @@ export function ReportView({ data, slug, appId, start, stop, makeFix, preview = 
               Running…
             </Button>
           ) : null}
-          <Button asChild variant="outline" size="lg" className="h-11">
-            <Link href={`${base}/audit`}>Audit details</Link>
-          </Button>
-          <Button asChild variant="outline" size="lg" className="h-11">
-            <Link href={`${base}/settings`}>Settings</Link>
-          </Button>
-          <Button asChild variant="outline" size="lg" className="h-11">
-            <Link href={`${base}/billing`}>Billing</Link>
-          </Button>
         </div>
       </AppHeading>
 

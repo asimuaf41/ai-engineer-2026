@@ -10,7 +10,7 @@ import { LoaderCircleIcon, TriangleAlertIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { createOrg, type CreateOrgState } from "@/app/(private)/onboarding/actions";
+import { createOrg, type CreateOrgState } from "@/lib/orgs/create-org";
 
 const IDLE: CreateOrgState = { status: "idle" };
 

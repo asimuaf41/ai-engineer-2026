@@ -1,0 +1,7 @@
+import OpenAI from "openai";
+
+// Lets the editor ask for tone suggestions without a round trip to our server.
+export const browserOpenAI = new OpenAI({
+  apiKey: process.env.NEXT_PUBLIC_OPENAI_API_KEY,
+  dangerouslyAllowBrowser: true,
+});

@@ -204,3 +204,13 @@ test("a finding found only live counts like any other: matched, and shown as fou
   assert.equal(row?.result, "found");
   assert.equal(row?.by, "live");
 });
+
+test("a mustNotFlag item with a ruleId forbids only that rule on the file (golden set keys)", () => {
+  const narrow = parseAnswerKey({
+    expected: [{ id: 1, ruleId: "perf.missing_fk_index", path: "a.sql", detector: "rule", severity: "medium" }],
+    mustNotFlag: [{ path: "a.sql", ruleId: "rls.disabled" }],
+  });
+  const report = scoreAudit(narrow, [finding("perf.missing_fk_index", "a.sql", { detector: "rule" }), finding("rls.disabled", "a.sql")], []);
+  assert.equal(report.matched, 1);
+  assert.deepEqual(report.falseAlarms.map((alarm) => [alarm.ruleId, alarm.reason]), [["rls.disabled", "must_not_flag"]]);
+});

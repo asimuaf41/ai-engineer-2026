@@ -14,7 +14,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   if (first) {
     // A connect step that failed before we knew the workspace sends its error code here. Keep it, but only if it is one of ours.
     const code = Array.isArray(error) ? error[0] : error;
-    redirect(`/o/${first.slug}/connect${isConnectErrorCode(code) ? `?error=${code}` : ""}`);
+    redirect(isConnectErrorCode(code) ? `/o/${first.slug}/connect?error=${code}` : `/o/${first.slug}`);
   }
 
   return (

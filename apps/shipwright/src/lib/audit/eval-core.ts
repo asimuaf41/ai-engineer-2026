@@ -21,7 +21,8 @@ const KeySchema = z.object({
       });
     }),
   alsoAcceptable: z.array(z.object({ ruleId: z.string().min(1), path: z.string().min(1) })).default([]),
-  mustNotFlag: z.array(z.object({ path: z.string().min(1) })).default([]),
+  // With a ruleId (golden set keys), only that rule on the file is forbidden.
+  mustNotFlag: z.array(z.object({ path: z.string().min(1), ruleId: z.string().min(1).optional() })).default([]),
 });
 
 export type AnswerKey = z.infer<typeof KeySchema>;
@@ -103,8 +104,8 @@ export function scoreAudit(key: AnswerKey, rawFindings: readonly EvalFinding[], 
   const agentRuns = rawAgentRuns.map((run) => ({ ...run, agent: clean(run.agent), status: clean(run.status), promptVersion: run.promptVersion === null ? null : clean(run.promptVersion), model: run.model === null ? null : clean(run.model) }));
   const expectedKeys = new Set(key.expected.map((item) => keyOf(item.ruleId, item.path)));
   const acceptableKeys = new Set(key.alsoAcceptable.map((item) => keyOf(item.ruleId, item.path)));
-  const forbidden = new Set(key.mustNotFlag.map((item) => normalizePath(item.path)));
-  const isForbidden = (finding: EvalFinding) => finding.path !== null && forbidden.has(normalizePath(finding.path));
+  const isForbidden = (finding: EvalFinding) =>
+    finding.path !== null && key.mustNotFlag.some((item) => normalizePath(item.path) === normalizePath(finding.path!) && (item.ruleId === undefined || item.ruleId === finding.ruleId));
 
   const rows: Row[] = key.expected.map((item) => {
     const path = normalizePath(item.path);

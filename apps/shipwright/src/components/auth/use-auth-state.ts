@@ -1,7 +1,7 @@
 "use client";
 
 // Who is signed in, asked from the BROWSER, so the public pages stay static (a server check would make every page dynamic).
-// One small store for the whole page: the account menu and the header's "My app" link always agree, also right after Sign out.
+// One small store for the whole page: the account menu and the header's links always agree, also right after Sign out.
 import { useSyncExternalStore } from "react";
 import { isSupabaseConfigured } from "@/lib/env.client";
 import { createClient } from "@/lib/supabase/client";

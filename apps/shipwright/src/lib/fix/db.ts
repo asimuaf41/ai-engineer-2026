@@ -301,17 +301,17 @@ export async function findActiveFix(input: { orgId: string; findingId: string })
   return data ? { id: data.id, status: data.status as FixStatus, createdAt: data.created_at } : null;
 }
 
-// The GitHub App installation linked to THIS app (an active connection), or null. Same rule as the "Index my code" button.
+// The GitHub App installation for one app: the workspace's active connection, if the app belongs to that workspace. Else null.
+// Same rule as the "Index my code" button.
 export async function loadGithubInstallation(input: { orgId: string; appId: string }): Promise<number | null> {
-  const { data, error } = await createAdminClient()
-    .from("connections")
-    .select("external_id, status, app_id")
-    .eq("org_id", input.orgId)
-    .eq("provider", "github_app")
-    .maybeSingle();
+  const db = createAdminClient();
+  const app = await db.from("apps").select("id").eq("id", input.appId).eq("org_id", input.orgId).maybeSingle();
+  if (app.error) throw new FixDbError("read app", app.error.code);
+  if (!app.data) return null;
+  const { data, error } = await db.from("connections").select("external_id, status").eq("org_id", input.orgId).eq("provider", "github_app").maybeSingle();
   if (error) throw new FixDbError("read connection", error.code);
   const installationId = Number(data?.external_id);
-  return data && data.status === "active" && data.app_id === input.appId && Number.isSafeInteger(installationId) ? installationId : null;
+  return data && data.status === "active" && Number.isSafeInteger(installationId) ? installationId : null;
 }
 
 // The newest live fix of any finding of this rule in this app whose patch also covers this one (for rules where one patch fixes many).

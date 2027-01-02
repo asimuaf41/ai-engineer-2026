@@ -1,0 +1,16 @@
+import OpenAI from "openai";
+
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+export async function POST(req: Request) {
+  const { body } = await req.json();
+  const completion = await openai.chat.completions.create({
+    model: "gpt-5.2-pro",
+    max_completion_tokens: 40,
+    messages: [
+      { role: "system", content: "Suggest one short subject line for this email." },
+      { role: "user", content: body },
+    ],
+  });
+  return Response.json({ subject: completion.choices[0]?.message.content ?? "" });
+}

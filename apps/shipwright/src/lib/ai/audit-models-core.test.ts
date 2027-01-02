@@ -1,8 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AUDIT_MODELS, costOfModel } from "./audit-models-core.ts";
+import { AUDIT_MODEL_BY_AREA, AUDIT_MODELS, costOfModel, modelKeyForArea } from "./audit-models-core.ts";
 import { auditProviderOptionsFor } from "@repo/ai/audit-options";
 import { AUDIT_MODEL_IDS } from "@repo/ai/models";
+import { AREAS } from "../audit/catalog.ts";
+
+test("sonnet: 1M input and 1M output tokens cost $12", () => {
+  assert.equal(costOfModel(AUDIT_MODELS.sonnet, { inputTokens: 1_000_000, outputTokens: 1_000_000 }), 12);
+});
+
+test("every audit agent is on haiku; the development override moves all of them, but never in production", () => {
+  assert.deepEqual(Object.keys(AUDIT_MODEL_BY_AREA).sort(), [...AREAS].sort());
+  for (const area of AREAS) {
+    assert.equal(modelKeyForArea(area, undefined, false), "haiku");
+    assert.equal(modelKeyForArea(area, "sonnet", false), "sonnet");
+    assert.equal(modelKeyForArea(area, "sonnet", true), "haiku");
+  }
+});
 
 // The usage from the brief: 100,000 input tokens in all, 80,000 of them cache reads (so 20,000 plain), and 5,000 output tokens.
 const usage = { inputTokens: 100_000, outputTokens: 5_000, inputTokenDetails: { noCacheTokens: 20_000, cacheReadTokens: 80_000, cacheWriteTokens: 0 } };

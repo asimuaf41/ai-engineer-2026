@@ -1,4 +1,4 @@
-// The Vibe Notes demo repo (the audit rules' fixtures) as a FixRepo, for the tests and scripts/try-fix.ts. Not used by the app.
+// The Vibe Notes demo repo (the golden set fixtures) as a FixRepo, for the tests and scripts/try-fix.ts. Not used by the app.
 // It is indexed exactly like a real repo (same file map, same chunks). Only the search is simpler: it counts matching words.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { chunkFile } from "../../code-index/chunk.ts";
 import { mapFile } from "../../code-index/code-map.ts";
 import type { FixRepo, FixSearchHit } from "./tools.ts";
 
-const ROOT = fileURLToPath(new URL("../../audit/rules/__fixtures__/vibe-notes", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../../../evals/audit/golden/fixtures/vibe-notes", import.meta.url));
 
 function textsUnder(folder: string, prefix = ""): [string, string][] {
   return readdirSync(folder)

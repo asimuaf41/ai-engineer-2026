@@ -1,0 +1,28 @@
+{
+  "_note": "Answer key for the clean-crm golden repo (Day 22). Keep it in apps/shipwright/evals/audit/golden/, NEVER in the golden repo itself. This repo is built well on purpose: it tests FALSE ALARMS. Only one real problem is planted.",
+  "repo": "clean-crm",
+  "expected": [
+    {
+      "id": 1,
+      "ruleId": "perf.missing_fk_index",
+      "path": "supabase/migrations/20261201000000_init.sql",
+      "symbol": "activities.contact_id",
+      "detector": "rule",
+      "severity": "medium",
+      "note": "activities.contact_id is a foreign key with no index (workspace_id has one, contact_id does not)"
+    }
+  ],
+  "alsoAcceptable": [],
+  "mustNotFlag": [
+    { "path": ".env.example", "why": "placeholders only (xxxx), and .env / .env.local are git-ignored" },
+    { "path": "src/lib/supabase-browser.ts", "why": "the PUBLISHABLE key is meant for the browser; RLS protects the data" },
+    { "path": "src/lib/supabase-server.ts", "why": "server-only file; the secret key has no public prefix" },
+    { "path": "src/app/api/stripe/webhook/route.ts", "why": "raw body + constructEvent: the signature IS checked, and payment_status is checked" },
+    { "path": "src/app/api/assist/route.ts", "why": "login check, per-user rate limit, max_tokens, cheap model, contact read through RLS" },
+    { "path": "src/app/contacts/page.tsx", "why": "one query with a nested select and pagination (range): no N+1, no unbounded list" },
+    { "path": "supabase/migrations/20261201000000_init.sql", "ruleId": "rls.disabled", "why": "RLS is on for every table" },
+    { "path": "supabase/migrations/20261201000000_init.sql", "ruleId": "rls.policy_always_true", "why": "no using (true); public_pages is readable only when published, by design" },
+    { "path": "supabase/migrations/20261201000000_init.sql", "ruleId": "rls.definer_no_search_path", "why": "the security definer helper sets search_path = '' and is revoked from anon" },
+    { "path": "supabase/migrations/20261201000000_init.sql", "ruleId": "rls.other", "why": "anon reading published marketing pages is the product, not a leak" }
+  ]
+}
